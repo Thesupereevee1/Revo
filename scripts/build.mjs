@@ -9,11 +9,12 @@ import { fileURLToPath } from 'url';
 import { execSync } from 'child_process';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const srcDir = path.join(__dirname, 'src');
-const libDir = path.join(__dirname, 'lib');
-const cssDir = path.join(__dirname, 'css');
-const distDir = path.join(__dirname, 'dist');
-const imagesDir = path.join(__dirname, 'images');
+const rootDir = path.resolve(__dirname, '..');
+const srcDir = path.join(rootDir, 'src');
+const libDir = path.join(rootDir, 'lib');
+const cssDir = path.join(rootDir, 'css');
+const distDir = path.join(rootDir, 'dist');
+const imagesDir = path.join(rootDir, 'images');
 
 /**
  * Ensure directory exists
@@ -78,7 +79,7 @@ function build() {
   // Copy HTML pages
   const htmlPages = ['playback.html', 'stats.html'];
   for (const page of htmlPages) {
-    const srcPage = path.join(__dirname, page);
+    const srcPage = path.join(rootDir, page);
     if (fs.existsSync(srcPage)) {
       copy(srcPage, path.join(distDir, page));
       console.log(`  ✓ Copied ${page}`);
@@ -86,7 +87,7 @@ function build() {
   }
   
   // Generate manifest for dist
-  const originalManifest = JSON.parse(fs.readFileSync(path.join(__dirname, 'manifest.json'), 'utf8'));
+  const originalManifest = JSON.parse(fs.readFileSync(path.join(rootDir, 'manifest.json'), 'utf8'));
   
   // Remove dev-only fields
   const distManifest = { ...originalManifest };
