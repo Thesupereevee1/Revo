@@ -61,15 +61,15 @@ const messageHandlers = {
   
   /** Clear killed flag */
   'clear-killed': (message, sender, sendResponse) => {
-    window.revoKills = window.revoKills || {};
-    delete window.revoKills[message.docId];
+    self.revoKills = self.revoKills || {};
+    delete self.revoKills[message.docId];
     sendResponse({ success: true });
   },
   
   /** Kill processing */
   'kill': (message, sender, sendResponse) => {
-    window.revoKills = window.revoKills || {};
-    window.revoKills[message.docId] = true;
+    self.revoKills = self.revoKills || {};
+    self.revoKills[message.docId] = true;
     sendResponse({ success: true });
   },
   
@@ -157,8 +157,8 @@ const messageHandlers = {
   
   /** Set author map */
   'set-author-map': (message, sender, sendResponse) => {
-    window.revoAuthorMaps = window.revoAuthorMaps || {};
-    window.revoAuthorMaps[message.docId] = message.authorMap;
+    self.revoAuthorMaps = self.revoAuthorMaps || {};
+    self.revoAuthorMaps[message.docId] = message.authorMap;
     sendResponse({ success: true });
   },
   

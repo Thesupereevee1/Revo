@@ -10,9 +10,9 @@ const { computeSessions, detectPasteEvents } = require('./computation.js');
 /**
  * Global state
  */
-window.revoKills = {};
-window.revoAuthorMaps = {};
-window.revoPendingRevisions = {};
+self.revoKills = {};
+self.revoAuthorMaps = {};
+self.revoPendingRevisions = {};
 
 /**
  * Initialize IndexedDB connection
@@ -34,7 +34,7 @@ initDatabase();
  * Check if processing should be killed
  */
 function shouldKill(docId) {
-  const kills = window.revoKills || {};
+  const kills = self.revoKills || {};
   return !!kills[docId] && delete kills[docId];
 }
 
@@ -78,7 +78,7 @@ async function processChangelog(message) {
         authorMap[id] = user.name;
       });
     }
-    window.revoAuthorMaps[docId] = authorMap;
+    self.revoAuthorMaps[docId] = authorMap;
     
     // Store revisions
     let processed = 0;
@@ -140,7 +140,7 @@ async function processChangelog(message) {
     await import('./db-service.js').then(m => m.saveTimeline(timeline));
     
     // Compute and store sessions
-    const sessions = computeSessions(allRevisions, window.revoAuthorMaps[docId]);
+    const sessions = computeSessions(allRevisions, self.revoAuthorMaps[docId]);
     for (const session of sessions) {
       session.docId = docId;
       await import('./db-service.js').then(m => m.saveSession(session));
@@ -155,7 +155,7 @@ async function processChangelog(message) {
     // Store author map in stats
     await import('./db-service.js').then(m => m.saveStats({
       docId,
-      authorMap: window.revoAuthorMaps[docId],
+      authorMap: self.revoAuthorMaps[docId],
       processedAt: Date.now()
     }));
     
