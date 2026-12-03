@@ -66,7 +66,7 @@ function timeSince(date) {
     { name: 'minute', seconds: 60 },
     { name: 'second', seconds: 1 }
   ];
-  
+
   for (let i = 0; i < intervals.length; i++) {
     if (seconds >= intervals[i].seconds) {
       const n = Math.floor(seconds / intervals[i].seconds);
@@ -78,11 +78,16 @@ function timeSince(date) {
   return 'just now';
 }
 
-module.exports = {
-  escapeHtml,
-  formatNumber,
-  getMaxOfArray,
-  getMinOfArray,
-  msToTime,
-  timeSince
-};
+/* Functions globally available via <script> tag inclusion.
+   For Node.js/Jest testing:
+ */
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    escapeHtml,
+    formatNumber,
+    getMaxOfArray,
+    getMinOfArray,
+    msToTime,
+    timeSince
+  };
+}
