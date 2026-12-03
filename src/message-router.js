@@ -17,8 +17,14 @@ function stripJsonPrefix(s) {
 const messageHandlers = {
   /** Get last revision for a document */
   'get-last-revision': async (message, sender, sendResponse) => {
-    const result = await dbService.getLastRevision(message.docId);
-    sendResponse(result);
+    try {
+      const result = await dbService.getLastRevision(message.docId);
+      sendResponse(result || { seq: 0, timestamp: null, content: null });
+    } catch (error) {
+      /* eslint-disable-next-line no-console */
+      console.error('[REVO message-router] get-last-revision failed', error);
+      sendResponse({ seq: 0, timestamp: null, content: null, error: error.message });
+    }
   },
   
   /** Get revisions with pagination */

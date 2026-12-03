@@ -124,9 +124,15 @@ function getRevisions(docId, offset = 0, limit = 50) {
 /**
  * Get last revision for a document
  */
-function getLastRevision(docId) {
+async function getLastRevision(docId) {
+  // Ensure DB is open (service worker may receive a message before
+  // initDatabase()/openDatabase() finishes); never throw on not-initialized.
+  if (!db) {
+    try { await openDatabase(); } catch (e) { return { seq: 0, timestamp: null, content: null }; }
+  }
   return new Promise((resolve, reject) => {
-    const store = getTransaction(REVISIONS_STORE);
+    let store;
+    try { store = getTransaction(REVISIONS_STORE); } catch (e) { resolve({ seq: 0, timestamp: null, content: null }); return; }
     const index = store.index('docId');
     
     const request = index.getAll(docId);
