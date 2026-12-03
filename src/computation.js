@@ -146,12 +146,17 @@ function getRevisionIntervals(revisions) {
 
 /**
  * Get average interval between revisions
+ * Single pass: avoids allocating an intervals array.
  */
 function getAverageInterval(revisions) {
-  const intervals = getRevisionIntervals(revisions);
-  if (intervals.length === 0) {return 0;}
+  if (!revisions || revisions.length < 2) {return 0;}
   
-  return intervals.reduce((sum, val) => sum + val, 0) / intervals.length;
+  let sum = 0;
+  const count = revisions.length - 1;
+  for (let i = 1; i < revisions.length; i++) {
+    sum += revisions[i].timestamp - revisions[i - 1].timestamp;
+  }
+  return sum / count;
 }
 
 // Export functions (CommonJS)

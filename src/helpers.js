@@ -2,18 +2,21 @@
 // helpers.js — Shared utility functions
 // ============================================================
 
+// Hoisted constant: avoid rebuilding the escape map on every call.
+const HTML_ESCAPE_MAP = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#039;'
+};
+const HTML_ESCAPE_RE = /[&<>"']/g;
+
 /**
  * Escape HTML special characters to prevent XSS
  */
 function escapeHtml(text) {
-  const map = {
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#039;'
-  };
-  return String(text).replace(/[&<>"']/g, (m) => map[m]);
+  return String(text).replace(HTML_ESCAPE_RE, (m) => HTML_ESCAPE_MAP[m]);
 }
 
 /**
@@ -53,6 +56,16 @@ function msToTime(duration) {
   return `${h}:${m}:${s}s`;
 }
 
+// Hoisted constant: intervals are shared across calls.
+const TIME_INTERVALS = [
+  { name: 'year', seconds: 31536000 },
+  { name: 'month', seconds: 2592000 },
+  { name: 'day', seconds: 86400 },
+  { name: 'hour', seconds: 3600 },
+  { name: 'minute', seconds: 60 },
+  { name: 'second', seconds: 1 }
+];
+
 /**
  * Calculate human-readable time since a date
  */
@@ -60,25 +73,17 @@ function timeSince(date) {
   const now = new Date();
   const then = new Date(date);
   const seconds = Math.floor((now - then) / 1000);
-  const intervals = [
-    { name: 'year', seconds: 31536000 },
-    { name: 'month', seconds: 2592000 },
-    { name: 'day', seconds: 86400 },
-    { name: 'hour', seconds: 3600 },
-    { name: 'minute', seconds: 60 },
-    { name: 'second', seconds: 1 }
-  ];
 
   const absoluteSeconds = Math.abs(seconds);
   if (absoluteSeconds < 1) {
     return 'just now';
   }
-  for (let i = 0; i < intervals.length; i++) {
-    if (absoluteSeconds >= intervals[i].seconds) {
-      const n = Math.floor(absoluteSeconds / intervals[i].seconds);
+  for (let i = 0; i < TIME_INTERVALS.length; i++) {
+    if (absoluteSeconds >= TIME_INTERVALS[i].seconds) {
+      const n = Math.floor(absoluteSeconds / TIME_INTERVALS[i].seconds);
       const suffix = n === 1 ? '' : 's';
       const dir = seconds >= 0 ? 'ago' : 'from now';
-      return `${n} ${intervals[i].name}${suffix} ${dir}`;
+      return `${n} ${TIME_INTERVALS[i].name}${suffix} ${dir}`;
     }
   }
   return 'just now';

@@ -52,3 +52,4 @@ for (let i = 1; i <= 500; i++) {
 bench('computeTimeline(500)', () => computation.computeTimeline(revisions), 2000);
 bench('computeSessions(500)', () => computation.computeSessions(revisions, { u0: 'A', u1: 'B', u2: 'C' }), 2000);
 bench('detectPasteEvents(500)', () => computation.detectPasteEvents(revisions), 2000);
+bench('getAverageInterval(500)', () => computation.getAverageInterval(revisions), 2000);
