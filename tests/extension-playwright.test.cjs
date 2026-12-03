@@ -12,7 +12,10 @@ const path = require('path');
 const extensionPath = path.resolve(__dirname, '..');
 
 async function launchExtension() {
-  const context = await chromium.launchPersistentContext('', {
+  // Use a persistent profile for signed-in Google Docs when provided.
+  // Set REVO_USER_DATA_DIR to a Chromium profile dir that is already signed in.
+  const userDataDir = process.env.REVO_USER_DATA_DIR || '';
+  const context = await chromium.launchPersistentContext(userDataDir, {
     headless: false,
     args: [
       `--disable-extensions-except=${extensionPath}`,
