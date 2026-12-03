@@ -159,10 +159,15 @@ const messageHandlers = {
       }
       
       sendResponse({ success: true, revisionsCount: changes.length });
+      // Original src/background.js processChangelog sends 'cleared' so the
+      // content script hides `#revo-message` ("Processing changelog...").
+      try { chrome.runtime.sendMessage({ msg: 'cleared', docId: message.docId }); } catch (e) { /* no content listener */ }
     } catch (error) {
       /* eslint-disable-next-line no-console */
       console.error('[REVO message-router] Error processing changelog', error);
       sendResponse({ error: error.message });
+      // Always clear "Processing changelog..." even on failure.
+      try { chrome.runtime.sendMessage({ msg: 'cleared', docId: message.docId }); } catch (e) { /* no content listener */ }
     }
   },
   
