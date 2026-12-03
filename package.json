@@ -43,5 +43,8 @@
     "transform": {
       "^.+\\.js$": "babel-jest"
     }
+  },
+  "dependencies": {
+    "jquery": "^4.1.0"
   }
 }

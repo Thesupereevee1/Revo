@@ -117,8 +117,8 @@ const messageHandlers = {
       }
       
       // Store author map
+      const authorMap = {};
       if (parsedData.userMap) {
-        const authorMap = {};
         Object.entries(parsedData.userMap).forEach(([id, user]) => {
           authorMap[id] = user.name;
         });
@@ -174,11 +174,11 @@ const messageHandlers = {
 /**
  * Handle incoming messages from content scripts or pages
  */
-function handleMessage(message, sender, sendResponse) {
+async function handleMessage(message, sender, sendResponse) {
   const handler = messageHandlers[message.msg];
   if (handler) {
     try {
-      handler(message, sender, sendResponse);
+      await handler(message, sender, sendResponse);
     } catch (error) {
       /* eslint-disable-next-line no-console */
       console.error(`Error handling ${message.msg}:`, error);

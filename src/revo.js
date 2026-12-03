@@ -51,13 +51,20 @@
   // Public API
   // ----------------------------------------------------------------
   revo.getDocId = function () {
-    var match = /\/document\/d\/(.*?)\//g.exec(location.pathname);
+    var match = /\/document\/d\/([^/]+)/g.exec(location.pathname);
     return match ? match[1] : null;
   };
 
   revo.getDocTitle = function () {
     return document.title.split(' - ')[0];
   };
+
+  // Stub: revision count fetching handled by background script in this build.
+  // Original revo.min.js called an API; preserved as no-op to avoid breaking setToken.
+  revo.getRevisionCount = revo.getRevisionCount || function () { /* no-op */ };
+
+  // Stub: changelog processing handled by background script in this build.
+  revo.getChangelog = revo.getChangelog || function () { /* no-op */ };
 
   revo.setToken = function (token) {
     if (!revo.token) {
