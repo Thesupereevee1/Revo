@@ -3,3 +3,15 @@ coverage/
 node_modules/
 package-lock.json
 !.gitignore
+
+# Original minified source files (historical reference, not used in build)
+revo.min.js
+background.min.js
+playback.js
+jquery.js
+d3.js
+async.js
+moment.js
+rickshaw.js
+jquery-ui.js
+jquery.scrollTo.min.js
