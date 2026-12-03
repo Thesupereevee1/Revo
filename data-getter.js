@@ -1,8 +1,12 @@
 var Revisions = []
 
 var match = location.search.match(/docId=(.*)/)
-var docId = match[1]
+var docId = match ? match[1] : null
 
-chrome.runtime.sendMessage({msg: 'get-last-revision', docId: docId}, function(response) {
-  Revisions[response.seq] = {timestamp: response.timestamp, content: response.rendered}
-})
+if (docId) {
+  chrome.runtime.sendMessage({msg: 'get-last-revision', docId: docId}, function(response) {
+    if (response && typeof response.seq === 'number') {
+      Revisions[response.seq] = {timestamp: response.timestamp, content: response.rendered}
+    }
+  })
+}
