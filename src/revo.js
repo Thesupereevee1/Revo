@@ -63,18 +63,26 @@
   // Preserves original revo.min.js behavior; safely no-ops in non-browser/test envs.
   revo.getRevisionCount = revo.getRevisionCount || function () {
     if (typeof $ !== 'function' || typeof $.ajax !== 'function') {
+      /* eslint-disable-next-line no-console */
+      console.error('[REVO] getRevisionCount: $.ajax unavailable');
       return;
     }
     var docId = revo.getDocId();
     if (!docId || !revo.token) {
+      /* eslint-disable-next-line no-console */
+      console.error('[REVO] getRevisionCount: missing docId or token', { docId: docId, hasToken: !!revo.token });
       return;
     }
     var metaEl = $('meta[itemprop=\'url\']').attr('content');
     if (!metaEl) {
+      /* eslint-disable-next-line no-console */
+      console.error('[REVO] getRevisionCount: meta[itemprop=url] missing');
       return;
     }
     var baseMatch = metaEl.match(/^(https:\/\/docs\.google\.com.*?\/document(?:\/u\/\d+)?\/d\/)/);
     if (!baseMatch) {
+      /* eslint-disable-next-line no-console */
+      console.error('[REVO] getRevisionCount: could not match Google Docs base URL', metaEl);
       return;
     }
     var baseUrl = baseMatch[1];
@@ -99,9 +107,14 @@
           }
           revo.setAuthorMap(authorMap);
           revo.setRevisionCount(revisionCount);
-        } catch (e) { /* ignore malformed response */ }
+        } catch (e) {
+          /* eslint-disable-next-line no-console */
+          console.error('[REVO] getRevisionCount: malformed revisions/tiles payload', e, responseText);
+        }
       },
       error: function (jqXHR) {
+        /* eslint-disable-next-line no-console */
+        console.error('[REVO] getRevisionCount: revisions/tiles request failed', jqXHR && jqXHR.status, jqXHR && jqXHR.responseText);
         if (jqXHR && jqXHR.status === 403) {
           revo.disable();
         } else if (jqXHR && jqXHR.status === 500) {

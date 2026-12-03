@@ -150,7 +150,7 @@ const messageHandlers = {
       sendResponse({ success: true, revisionsCount: changes.length });
     } catch (error) {
       /* eslint-disable-next-line no-console */
-      console.error('Error processing changelog:', error);
+      console.error('[REVO message-router] Error processing changelog', error);
       sendResponse({ error: error.message });
     }
   },
@@ -181,12 +181,12 @@ async function handleMessage(message, sender, sendResponse) {
       await handler(message, sender, sendResponse);
     } catch (error) {
       /* eslint-disable-next-line no-console */
-      console.error(`Error handling ${message.msg}:`, error);
+      console.error('[REVO message-router] Error handling message', message && message.msg, error);
       sendResponse({ error: error.message });
     }
   } else {
     /* eslint-disable-next-line no-console */
-    console.warn('Unknown message:', message.msg);
+    console.warn('[REVO message-router] Unknown message', message && message.msg);
     sendResponse({ error: `Unknown message: ${message.msg}` });
   }
 }

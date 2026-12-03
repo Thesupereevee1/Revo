@@ -3,10 +3,22 @@ var Revisions = []
 var match = location.search.match(/docId=(.*)/)
 var docId = match ? match[1] : null
 
-if (docId) {
-  chrome.runtime.sendMessage({msg: 'get-last-revision', docId: docId}, function(response) {
-    if (response && typeof response.seq === 'number') {
-      Revisions[response.seq] = {timestamp: response.timestamp, content: response.rendered}
-    }
-  })
+if (!docId) {
+  console.error('[REVO data-getter] docId missing from location.search', location.search)
+} else {
+  try {
+    chrome.runtime.sendMessage({msg: 'get-last-revision', docId: docId}, function(response) {
+      try {
+        if (response && typeof response.seq === 'number') {
+          Revisions[response.seq] = {timestamp: response.timestamp, content: response.rendered}
+        } else {
+          console.error('[REVO data-getter] invalid get-last-revision response', response)
+        }
+      } catch (e) {
+        console.error('[REVO data-getter] error processing get-last-revision response', e, response)
+      }
+    })
+  } catch (e) {
+    console.error('[REVO data-getter] chrome.runtime.sendMessage failed', e)
+  }
 }
