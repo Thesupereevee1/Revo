@@ -176,8 +176,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   handleMessage(message, sender, sendResponse);
 });
 
-// Export for testing
-export default {
+// Export for testing (CommonJS service worker)
+module.exports = {
   processChangelog,
   shouldKill,
   sendProgress
