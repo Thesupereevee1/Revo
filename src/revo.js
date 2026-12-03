@@ -91,10 +91,14 @@
       type: 'get',
       url: tilesUrl,
       headers: { 'x-same-domain': 1 },
+      // Google Docs returns anti-hijacking prefix `)]}'\n` before JSON.
+      // Request raw text so jQuery does NOT try to JSON.parse it (which
+      // would trigger `error` with status 200 / parsererror).
+      dataType: 'text',
       success: function (responseText) {
         try {
-          var lines = String(responseText).split('\n');
-          var payload = JSON.parse(lines.length > 1 ? lines[1] : lines[0]);
+          var text = String(responseText).replace(/^\)\]\}'\s*/, '');
+          var payload = JSON.parse(text);
           var authorMap = {};
           if (payload && payload.userMap) {
             Object.keys(payload.userMap).forEach(function (key) {
@@ -148,11 +152,13 @@
       type: 'get',
       url: changelogUrl,
       headers: { 'x-same-domain': 1 },
+      // raw text; Google prefixes `)]}'\n`. We strip it before forwarding.
+      dataType: 'text',
       success: function (responseText) {
         chrome.runtime.sendMessage({
           msg: 'changelog',
           docId: docId,
-          changelog: String(responseText)
+          changelog: String(responseText).replace(/^\)\]\}'\s*/, '')
         });
       },
       error: function (jqXHR) {
@@ -160,7 +166,7 @@
         chrome.runtime.sendMessage({
           msg: 'changelog',
           docId: docId,
-          changelog: responseText
+          changelog: String(responseText).replace(/^\)\]\}'\s*/, '')
         });
       }
     });

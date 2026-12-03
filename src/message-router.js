@@ -9,6 +9,11 @@ const { computeTimeline, computeSessions, detectPasteEvents } = require('./compu
 /**
  * Map of message handlers
  */
+function stripJsonPrefix(s) {
+  // Google Docs anti-XSSI prefix `)]}'` (and optional whitespace/newline).
+  return String(s === null || s === undefined ? '' : s).replace(/^\)\]\}'\s*/, '');
+}
+
 const messageHandlers = {
   /** Get last revision for a document */
   'get-last-revision': async (message, sender, sendResponse) => {
@@ -98,7 +103,7 @@ const messageHandlers = {
   /** Process changelog from content script */
   'changelog': async (message, sender, sendResponse) => {
     try {
-      const parsedData = JSON.parse(message.changelog);
+      const parsedData = JSON.parse(stripJsonPrefix(message.changelog));
       const changes = parsedData.changes || [];
       
       // Store revisions
