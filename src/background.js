@@ -62,8 +62,9 @@ async function processChangelog(message) {
   }
   
   try {
-    // Parse changelog data
-    const data = JSON.parse(changelog);
+    // Parse changelog data. Google Docs prefixes `)]}'` anti-XSSI; revo strips
+    // it, but harden anyway. Never let malformed payload crash processChangelog.
+    const data = JSON.parse(String(changelog === null || changelog === undefined ? '' : changelog).replace(/^\)\]\}'\s*/, ''));
     const changes = data.changes || [];
     
     if (shouldKill(docId)) {

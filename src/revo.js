@@ -319,7 +319,7 @@
           docId: revo.getDocId()
         }, function (response) {
           if (response && response.seq > 0) {
-            $('#existing-revisions-count').text(formatNumber(parseInt(response.revno, 10)));
+            $('#existing-revisions-count').text(formatNumber(parseInt(response.seq, 10)));
             $('#revo-box').show();
           } else {
             $('#revo-message').show();
