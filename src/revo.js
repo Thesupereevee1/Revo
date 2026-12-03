@@ -3,13 +3,14 @@
 // Unminified and modularized from revo.min.js
 // ============================================================
 
+// IIFE to avoid global namespace pollution
 (function (root, factory) {
   if (typeof define === 'function' && define.amd) {
     define(['jquery'], factory);
   } else if (typeof module === 'object' && module.exports) {
     module.exports = factory(require('jquery'));
   } else {
-    root.revo = factory(jQuery.noConflict);
+    root.revo = factory(jQuery);
   }
 }(this, function ($) {
   'use strict';
@@ -31,10 +32,6 @@
   // ----------------------------------------------------------------
   // Helpers
   // ----------------------------------------------------------------
-
-  /**
-   * Escape HTML special characters
-   */
   function escapeHtml(text) {
     var map = {
       '&': '&amp;',
@@ -46,9 +43,6 @@
     return text.replace(/[&<>"']/g, function (m) { return map[m]; });
   }
 
-  /**
-   * Format number with thousand separators
-   */
   function formatNumber(num) {
     return ('' + num).replace(/(\d)(?=(\d{3})+(?!\d))/g, '$1,');
   }
@@ -56,7 +50,6 @@
   // ----------------------------------------------------------------
   // Public API
   // ----------------------------------------------------------------
-
   revo.getDocId = function () {
     var match = /\/document\/d\/(.*?)\//g.exec(location.pathname);
     return match ? match[1] : null;
@@ -95,7 +88,6 @@
   // ----------------------------------------------------------------
   // UI Initialization
   // ----------------------------------------------------------------
-
   $(document).ready(function () {
     // Inject token extractor script
     var script = document.createElement('script');
@@ -112,7 +104,7 @@
     var revisionCountDisplay = revo.revisionCount
       ? '<span style="padding-right: 2px;" id="revision-count">' + revo.revisionCount + '</span> revs'
       : '<img src="https://cloud.githubusercontent.com/assets/21294/4969053/0b7748bc-6857-11e4-9985-89b361f919f8.gif"/> pending';
-
+    
     var revoBtn = $('<div>')
       .attr({
         role: 'button',
@@ -127,7 +119,7 @@
       })
       .css('-webkit-user-select', 'none')
       .html('revo (' + revisionCountDisplay + ')');
-
+    
     revoBtn.prependTo($('.docs-titlebar-buttons'));
 
     // Loading message (shown during changelog processing)
@@ -137,12 +129,12 @@
     // Button click handler
     revoBtn.on('click', function () {
       if ($(this).attr('disabled') === 'disabled') return false;
-
+      
       chrome.runtime.sendMessage({
         msg: 'clear-killed',
         docId: revo.getDocId()
       });
-
+      
       if ($('#revo-box:visible').length) {
         $('#revo-box').hide();
       } else {
@@ -170,7 +162,7 @@
         msg: 'clear-killed',
         docId: revo.getDocId()
       });
-
+      
       switch ($(this).attr('revo-action')) {
         case 'rerender':
           $('#revo-message').show();
@@ -208,24 +200,22 @@
       .css('display', 'none')
       .html([
         '<div class="docs-docos-activitybox-inner" dir="ltr" style="text-align:left;">',
-          '<div class="docos docos-streampane-container docos-enable-docs-header" tabindex="0">',
-            '<div class="docos-streampane-content">',
-              '<div class="docos-streampane-header">',
-                '<div class="docos-new-comment-button jfk-button jfk-button-standard" role="button" revo-action="playback" aria-disabled="false" tabindex="0" style="-webkit-user-select:none;">',
-                  '<div class="docos-new-comment-icon docos-icon-insert-comment docos-icon"></div>',
-                  'Play <span id="existing-revisions-count">57</span> stored revisions',
-                '</div>',
-                '<div class="docos-new-comment-button jfk-button jfk-button-standard" role="button" revo-action="delete" aria-disabled="false" tabindex="0" style="-webkit-user-select:none;">',
-                  '<div class="docos-new-comment-icon docos-icon-insert-comment docos-icon"></div>',
-                  'Delete',
-                '</div>',
-                '<div class="docos-new-comment-button jfk-button jfk-button-standard" role="button" revo-action="rerender" aria-disabled="false" tabindex="0" style="-webkit-user-select:none;">',
-                  '<div class="docos-new-comment-icon docos-icon-insert-comment docos-icon"></div>',
-                  'Re-render',
-                '</div>',
-              '</div>',
-            '</div>',
-          '</div>',
+        '<div class="docos docos-streampane-container docos-enable-docs-header" tabindex="0">',
+        '<div class="docos-streampane-content">',
+        '<div class="docos-streampane-header">',
+        '<div class="docos-new-comment-button jfk-button jfk-button-standard" role="button" revo-action="playback" aria-disabled="false" tabindex="0" style="-webkit-user-select:none;">',
+        '<div class="docos-new-comment-icon docos-icon-insert-comment docos-icon"></div>',
+        'Play <span id="existing-revisions-count">57</span> stored revisions',
+        '</div>',
+        '<div class="docos-new-comment-button jfk-button jfk-button-standard" role="button" revo-action="delete" aria-disabled="false" tabindex="0" style="-webkit-user-select:none;">',
+        '<div class="docos-new-comment-icon docos-icon-insert-comment docos-icon"></div>',
+        'Delete',
+        '</div>',
+        '<div class="docos-new-comment-button jfk-button jfk-button-standard" role="button" revo-action="rerender" aria-disabled="false" tabindex="0" style="-webkit-user-select:none;">',
+        '<div class="docos-new-comment-icon docos-icon-insert-comment docos-icon"></div>',
+        'Re-render',
+        '</div>',
+        '</div>',
         '</div>'
       ].join(''))
       .appendTo('body');
@@ -235,45 +225,43 @@
 
     // Progress modal
     var truncatedDocId = revo.getDocId().slice(0, 10) + '...' + revo.getDocId().slice(-10);
-
+    
     var progressModal = $([
       '<div id="progress" style="display:none;">',
-        '<div id="modal-box">',
-          '<a href="#" id="modal-x"></a>',
-          '<h2 id="modal-title">Rendering revo for "' + escapeHtml(revo.getDocTitle()) + '"</h2>',
-          '<div id="modal-content" style="height:auto;">',
-            '<div id="entitlement-loader" style="margin-top:-20px;line-height:19px;margin-bottom:10px;display:none;">',
-              '<img src="https://cloud.githubusercontent.com/assets/21294/4969053/0b7748bc-6857-11e4-9985-89b361f919f8.gif" ',
-               'style="position:relative;top:3px;margin-right:5px;"/>Checking account status...</div>',
-            '<div class="solicitation" style="margin-top:-20px;line-height:19px;margin-bottom:10px;display:none;">',
-              '<span style="font-weight:bold;">Click view to see your replay!</span> ',
-              '<input class="sign-in" type="button" value="Click to show view button">',
-            '</div>',
-            '<div><ol id="upload-files-list">',
-              '<li class="upload-file">',
-                '<div class="upload-progress-bar"></div>',
-                '<div class="upload-file-info">',
-                  '<div class="filename-col">',
-                    '<img src="https://cloud.githubusercontent.com/assets/21294/4967993/00bf782e-682d-11e4-93e7-106fcf26f6a0.gif" ',
-                     'class="sprite sprite_web s_web_page_white_word">',
-                    '<span class="filename">' + escapeHtml(truncatedDocId) + '</span> ',
-                    '<span class="size">- <span id="so_far">0</span>/<span id="out_of">0</span> revs</span>',
-                  '</div>',
-                  '<div class="dest-col">',
-                    '<a href="#" class="dest" style="display:none;">Preview</a>',
-                    '<a id="subscribe_button" href="#" target="_blank" ',
-                     'style="display:inline-block;text-decoration:none !important;font-size:13px !important;padding:6px 15px !important;',
-                     'background-color:rgb(220,38,38) !important;color:white !important;border:none !important;border-radius:4px !important;',
-                     'cursor:pointer !important;line-height:1.5 !important;text-transform:none !important;height:18px;width:92px;margin-top:2px;">Subscribe now</a>',
-                  '</div>',
-                  '<div class="status-col"></div>',
-                  '<div class="time-col">estimating time left</div>',
-                  '<br class="clear">',
-                '</div>',
-              '</li>',
-            '</ol></div>',
-          '</div>',
-        '</div>',
+      '<div id="modal-box">',
+      '<a href="#" id="modal-x"></a>',
+      '<h2 id="modal-title">Rendering revo for "' + escapeHtml(revo.getDocTitle()) + '"</h2>',
+      '<div id="modal-content" style="height:auto;">',
+      '<div id="entitlement-loader" style="margin-top:-20px;line-height:19px;margin-bottom:10px;display:none;">',
+      '<img src="https://cloud.githubusercontent.com/assets/21294/4969053/0b7748bc-6857-11e4-9985-89b361f919f8.gif" ',
+      'style="position:relative;top:3px;margin-right:5px;"/>Checking account status...</div>',
+      '<div class="solicitation" style="margin-top:-20px;line-height:19px;margin-bottom:10px;display:none;">',
+      '<span style="font-weight:bold;">Click view to see your replay!</span> ',
+      '<input class="sign-in" type="button" value="Click to show view button">',
+      '</div>',
+      '<div><ol id="upload-files-list">',
+      '<li class="upload-file">',
+      '<div class="upload-progress-bar"></div>',
+      '<div class="upload-file-info">',
+      '<div class="filename-col">',
+      '<img src="https://cloud.githubusercontent.com/assets/21294/4967993/00bf782e-682d-11e4-93e7-106fcf26f6a0.gif" ',
+      'class="sprite sprite_web s_web_page_white_word">',
+      '<span class="filename-col">',
+      '<span class="filename">' + escapeHtml(truncatedDocId) + '</span> ',
+      '<span class="size">- <span id="so_far">0</span>/<span id="out_of">0</span> revs</span>',
+      '</div>',
+      '<div class="dest-col">',
+      '<a href="#" class="dest" style="display:none;">Preview</a>',
+      '<a id="subscribe_button" href="#" target="_blank" ',
+      'style="display:inline-block;text-decoration:none !important;font-size:13px !important;padding:6px 15px !important;',
+      'background-color:rgb(220,38,38) !important;color:white !important;border:none !important;border-radius:4px !important;',
+      'cursor:pointer !important;line-height:1.5 !important;text-transform:none !important;height:18px;width:92px;margin-top:2px;">Subscribe now</a>',
+      '</div>',
+      '<div class="status-col"></div>',
+      '<div class="time-col">estimating time left</div>',
+      '<br class="clear">',
+      '</div>',
+      '</div>',
       '</div>'
     ].join('')).appendTo('body');
 
@@ -385,6 +373,7 @@
     }
     sendResponse('ok');
   });
-
+  
+  // Return the revo object
   return revo;
 }));
