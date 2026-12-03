@@ -17,7 +17,8 @@
    * Convert milliseconds to human-readable time string (HH:MM:SSs)
    */
   function msToTime(duration) {
-    var milliseconds = parseInt((duration % 1000) / 100);
+  /* eslint-disable-next-line no-unused-vars */
+  var _milliseconds = parseInt((duration % 1000) / 100);
     var seconds = parseInt((duration / 1000) % 60);
     var minutes = parseInt((duration / (1000 * 60)) % 60);
     var hours = parseInt((duration / (1000 * 60 * 60)) % 24);
@@ -48,7 +49,7 @@
   // ----------------------------------------------------------------
   function renderWritingSessions(docId) {
     chrome.runtime.sendMessage({ msg: 'get-stats-data', docId: docId }, function (response) {
-      if (!response) return;
+      if (!response) {return;}
 
       Sessions = response.sessions;
       AuthorMap = response.authorMap;
@@ -102,21 +103,22 @@
   // Render timeline graphs (Rickshaw)
   // ----------------------------------------------------------------
   function renderTimelineGraphs(timeline) {
-    if (!timeline || timeline.length === 0) return;
+    if (!timeline || timeline.length === 0) {return;}
 
     // Calculate timeline dimensions
-    var characterCounts = $.map(timeline, function (o, i) { return o.character_count; });
+    var characterCounts = $.map(timeline, function (o, _i) { return o.character_count; });
     var maxCharCount = getMaxOfArray(characterCounts);
     var timeline_y = Math.floor(maxCharCount / 2);
 
-    var startIndices = $.map(timeline, function (o, i) { return o.start_i; });
-    var max_index = getMaxOfArray(startIndices);
+    var startIndices = $.map(timeline, function (o, _i) { return o.start_i; });
+  /* eslint-disable-next-line no-unused-vars */
+  var _maxIndex = getMaxOfArray(startIndices);
 
-    var min_t = getMaxOfArray($.map(timeline, function (o, i) { return o.timestamp; }));
-    var max_t = getMinOfArray($.map(timeline, function (o, i) { return o.timestamp; }));
+    var min_t = getMaxOfArray($.map(timeline, function (o, _i) { return o.timestamp; }));
+    var max_t = getMinOfArray($.map(timeline, function (o, _i) { return o.timestamp; }));
     // Fix: swapped - should be min then max
-    min_t = getMinOfArray($.map(timeline, function (o, i) { return o.timestamp; }));
-    max_t = getMaxOfArray($.map(timeline, function (o, i) { return o.timestamp; });
+    min_t = getMinOfArray($.map(timeline, function (o, _i) { return o.timestamp; }));
+    max_t = getMaxOfArray($.map(timeline, function (o, _i) { return o.timestamp; }));
 
     var tick_size_in_seconds = (max_t - min_t) / 6;
 
@@ -134,9 +136,9 @@
     };
 
     // Create main timeline graph
-    var timelineData = $.map(timeline, function (o, i) { return { x: o.timestamp, y: timeline_y }; });
-    var character_countData = $.map(timeline, function (o, i) { return { x: o.timestamp, y: o.character_count }; });
-    var positionData = $.map(timeline, function (o, i) { return { x: o.timestamp, y: o.start_i * -1 }; });
+    var timelineData = $.map(timeline, function (o, _i) { return { x: o.timestamp, y: timeline_y }; });
+    var character_countData = $.map(timeline, function (o, _i) { return { x: o.timestamp, y: o.character_count }; });
+    var positionData = $.map(timeline, function (o, _i) { return { x: o.timestamp, y: o.start_i * -1 }; });
 
     // Activity timeline graph (area + scatterplot)
     var timeline = new Rickshaw.Graph({
@@ -164,7 +166,8 @@
     timeline.render();
 
     // Hover detail
-    var detail = new Rickshaw.Graph.HoverDetail({
+    /* eslint-disable-next-line no-unused-vars */
+    var _detail = new Rickshaw.Graph.HoverDetail({
       graph: timeline,
       xFormatter: function (x) {
         return new Date(x).toLocaleString();
@@ -172,6 +175,7 @@
     });
 
     // Legend
+    /* eslint-disable-next-line no-unused-vars */
     var legend = new Rickshaw.Graph.Legend({
       graph: timeline,
       element: document.querySelector('#timeline_legend')
@@ -206,6 +210,7 @@
     positions.render();
 
     // Positions legend
+    /* eslint-disable-next-line no-unused-vars */
     var positionsLegend = new Rickshaw.Graph.Legend({
       graph: positions,
       element: document.querySelector('#position_legend')

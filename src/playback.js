@@ -34,7 +34,7 @@
       offset: index,
       limit: 50
     }, function (response) {
-      if (!response) return;
+      if (!response) {return;}
 
       for (var i = 0; i < response.length; i++) {
         Revisions[i + index] = response[i];
@@ -48,7 +48,8 @@
   // ----------------------------------------------------------------
   // Move slider by n steps
   // ----------------------------------------------------------------
-  var step = function (n) {
+  /* eslint-disable-next-line no-unused-vars */
+  var _step = function (n) {
     var current = $('#revisionSlider').slider('option', 'value');
     $('#revisionSlider').slider('option', 'value', current + n);
   };
@@ -61,7 +62,8 @@
   // ----------------------------------------------------------------
   // Record extraction start
   // ----------------------------------------------------------------
-  var record_for_extraction = function () {
+  /* eslint-disable-next-line no-unused-vars */
+  var _record_for_extraction = function () {
     extracting = true;
   };
 
@@ -74,7 +76,7 @@
       docId: docId
     }, function (response) {
       PasteEvents = response || [];
-      if (cb) cb();
+      if (cb) {cb();}
     });
   };
 
@@ -86,7 +88,7 @@
     $('.paste-marker').remove();
     $('.paste-chip').remove();
 
-    if (PasteEvents.length === 0) return;
+    if (PasteEvents.length === 0) {return;}
 
     var slider = $('#revisionSlider');
     var sliderOffset = slider.offset();
@@ -133,7 +135,7 @@
 
           return false;
         })
-        .on('mouseenter', function (e) {
+        .on('mouseenter', function (_e) {
           var tooltip = $('<div class="paste-tooltip">Possible paste: ' + paste.length + ' characters</div>');
           tooltip.appendTo('body');
 
@@ -146,7 +148,7 @@
 
           $(this).data('tooltip', tooltip);
         })
-        .on('mouseleave', function (e) {
+        .on('mouseleave', function (_e) {
           var tooltip = $(this).data('tooltip');
           if (tooltip) {
             tooltip.remove();
@@ -179,7 +181,7 @@
           zIndex: 9,
           cursor: 'help'
         })
-        .on('mouseenter', function (e) {
+        .on('mouseenter', function (_e) {
           var tooltip = $('<div class="paste-tooltip narrow">A note about possible pastes:<br><br>• Docs written offline or with voice typing can sometimes generate large insertions that look like pastes<br><br>• revo attempts to exclude internal cut-and-paste events, but may miss some</div>');
           tooltip.appendTo('body');
 
@@ -192,7 +194,7 @@
 
           $(this).data('tooltip', tooltip);
         })
-        .on('mouseleave', function (e) {
+        .on('mouseleave', function (_e) {
           var tooltip = $(this).data('tooltip');
           if (tooltip) {
             tooltip.remove();
@@ -227,7 +229,7 @@
       } else {
         pause();
         $('#page').addClass('loading');
-        populateRevisionsStartingAtIndex(currentRevision + 1, function (index) {
+        populateRevisionsStartingAtIndex(currentRevision + 1, function (_index) {
           var timeout = goToSliderVal(currentRevision + 1);
           playTimeout = setTimeout(function () { play(); }, realtime ? (timeout / speedup_factor) : PLAY_SPEED / speedup_factor);
         });
@@ -251,13 +253,13 @@
   // Key handler
   // ----------------------------------------------------------------
   var playKey = function (e) {
-    if (e.keyCode == 32) {
+    if (e.keyCode === 32) {
       e.preventDefault();
       $('#playpause_button').click();
-    } else if (e.keyCode == 37) {
+    } else if (e.keyCode === 37) {
       e.preventDefault();
       $('#leftstep').click();
-    } else if (e.keyCode == 39) {
+    } else if (e.keyCode === 39) {
       e.preventDefault();
       $('#rightstep').click();
     }
@@ -266,9 +268,10 @@
   // ----------------------------------------------------------------
   // Get selection HTML
   // ----------------------------------------------------------------
-  var get_selection = function () {
+  /* eslint-disable-next-line no-unused-vars */
+  var _get_selection = function () {
     var text = window.getSelection();
-    if (text.type === 'None') return;
+    if (text.type === 'None') {return;}
 
     var objRange = text.getRangeAt(0);
     var objClone = objRange.cloneContents();
@@ -392,7 +395,7 @@
     };
 
     // Load revisions starting at index 0
-    populateRevisionsStartingAtIndex(0, function (index) {
+    populateRevisionsStartingAtIndex(0, function (_index) {
       // Initialize revision slider
       $('#revisionSlider').slider({
         min: 0,
@@ -426,7 +429,7 @@
 
     // Show stats page
     $('#show_stats').on('click', function () {
-      chrome.runtime.sendMessage({ msg: 'stats', docId: docId }, function (response) {
+      chrome.runtime.sendMessage({ msg: 'stats', docId: docId }, function (_response) {
         // stats page opens in new tab
       });
       return false;

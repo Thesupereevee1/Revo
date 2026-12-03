@@ -12,7 +12,7 @@ const SESSION_GAP_MS = 10 * 60 * 1000;
  * Compute timeline data from revisions for graph rendering
  */
 function computeTimeline(revisions) {
-  if (!revisions || revisions.length === 0) return [];
+  if (!revisions || revisions.length === 0) {return [];}
   
   return revisions.map((rev, index) => ({
     id: index + 1,
@@ -29,7 +29,7 @@ function computeTimeline(revisions) {
  * Groups revisions into sessions based on time gaps
  */
 function computeSessions(revisions, authorMap = {}) {
-  if (!revisions || revisions.length === 0) return [];
+  if (!revisions || revisions.length === 0) {return [];}
   
   const sessions = [];
   let currentSession = null;
@@ -72,7 +72,7 @@ function computeSessions(revisions, authorMap = {}) {
  * Large insertions without corresponding edits may indicate pasting
  */
 function detectPasteEvents(revisions) {
-  if (!revisions || revisions.length < 2) return [];
+  if (!revisions || revisions.length < 2) {return [];}
   
   const pastes = [];
   
@@ -134,7 +134,7 @@ function computeDocumentStats(revisions, authorMap) {
  * Get time between revisions
  */
 function getRevisionIntervals(revisions) {
-  if (!revisions || revisions.length < 2) return [];
+  if (!revisions || revisions.length < 2) {return [];}
   
   const intervals = [];
   for (let i = 1; i < revisions.length; i++) {
@@ -149,7 +149,7 @@ function getRevisionIntervals(revisions) {
  */
 function getAverageInterval(revisions) {
   const intervals = getRevisionIntervals(revisions);
-  if (intervals.length === 0) return 0;
+  if (intervals.length === 0) {return 0;}
   
   return intervals.reduce((sum, val) => sum + val, 0) / intervals.length;
 }

@@ -41,7 +41,6 @@ function getMinOfArray(numArray) {
  * Convert milliseconds to human-readable time string (HH:MM:SSs)
  */
 function msToTime(duration) {
-  const milliseconds = parseInt((duration % 1000) / 100);
   const seconds = Math.floor((duration / 1000) % 60);
   const minutes = Math.floor((duration / (1000 * 60)) % 60);
   const hours = Math.floor((duration / (1000 * 60 * 60)) % 24);

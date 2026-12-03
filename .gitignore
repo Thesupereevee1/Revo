@@ -15,3 +15,9 @@ moment.js
 rickshaw.js
 jquery-ui.js
 jquery.scrollTo.min.js
+
+# Root-level CSS duplicates (moved to css/)
+playback.css
+progress.css
+timeline_lines.css
+stats.css

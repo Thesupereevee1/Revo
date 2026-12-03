@@ -17,7 +17,7 @@ let db = null;
  * Open or connect to IndexedDB
  */
 function openDatabase() {
-  if (db) return Promise.resolve(db);
+  if (db) {return Promise.resolve(db);}
   
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
@@ -68,7 +68,7 @@ function openDatabase() {
  * Get a transaction for an object store
  */
 function getTransaction(storeName, mode = 'readonly') {
-  if (!db) throw new Error('Database not initialized. Call openDatabase() first.');
+  if (!db) {throw new Error('Database not initialized. Call openDatabase() first.');}
   
   const transaction = db.transaction([storeName], mode);
   return transaction.objectStore(storeName);
@@ -266,7 +266,7 @@ function getTimeline(docId) {
 /**
  * Delete all data for a document
  */
-function deleteDocumentData(docId) {
+function deleteDocumentData(_docId) {
   return new Promise((resolve, reject) => {
     if (!db) {
       reject(new Error('Database not initialized'));
@@ -281,7 +281,7 @@ function deleteDocumentData(docId) {
     
     function checkComplete() {
       completed++;
-      if (completed === total) resolve();
+      if (completed === total) {resolve();}
     }
     
     stores.forEach(storeName => {

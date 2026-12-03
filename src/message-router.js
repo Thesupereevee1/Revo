@@ -5,7 +5,6 @@
 
 const dbService = require('./db-service');
 const { computeTimeline, computeSessions, detectPasteEvents } = require('./computation');
-const { escapeHtml, formatNumber, msToTime } = require('./helpers');
 
 /**
  * Map of message handlers
@@ -150,6 +149,7 @@ const messageHandlers = {
       
       sendResponse({ success: true, revisionsCount: changes.length });
     } catch (error) {
+      /* eslint-disable-next-line no-console */
       console.error('Error processing changelog:', error);
       sendResponse({ error: error.message });
     }
@@ -180,10 +180,12 @@ function handleMessage(message, sender, sendResponse) {
     try {
       handler(message, sender, sendResponse);
     } catch (error) {
+      /* eslint-disable-next-line no-console */
       console.error(`Error handling ${message.msg}:`, error);
       sendResponse({ error: error.message });
     }
   } else {
+    /* eslint-disable-next-line no-console */
     console.warn('Unknown message:', message.msg);
     sendResponse({ error: `Unknown message: ${message.msg}` });
   }

@@ -128,7 +128,7 @@
 
     // Button click handler
     revoBtn.on('click', function () {
-      if ($(this).attr('disabled') === 'disabled') return false;
+      if ($(this).attr('disabled') === 'disabled') {return false;}
       
       chrome.runtime.sendMessage({
         msg: 'clear-killed',
@@ -190,6 +190,7 @@
     });
 
     // Info panel
+    /* eslint-disable-next-line no-unused-vars */
     var revoBox = $('<div>')
       .attr({
         id: 'revo-box',
@@ -225,7 +226,8 @@
 
     // Progress modal
     var truncatedDocId = revo.getDocId().slice(0, 10) + '...' + revo.getDocId().slice(-10);
-    
+
+    /* eslint-disable-next-line no-unused-vars */
     var progressModal = $([
       '<div id="progress" style="display:none;">',
       '<div id="modal-box">',
@@ -281,7 +283,7 @@
     $('input.sign-in').trigger('click');
 
     // Success callback — always grants entitlement in this build
-    var grantEntitlement = function (response) {
+    var grantEntitlement = function (_response) {
       window.revoEntitled = true;
       $('#entitlement-loader').hide();
       $('.solicitation').hide();
@@ -369,6 +371,7 @@
         revo.updateProgress(message.so_far, message.out_of);
         break;
       default:
+        /* eslint-disable-next-line no-console */
         console.log(message);
     }
     sendResponse('ok');

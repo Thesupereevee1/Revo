@@ -20,9 +20,11 @@ window.revoPendingRevisions = {};
 async function initDatabase() {
   try {
     await openDatabase();
-    console.log('IndexedDB initialized successfully');
+    /* eslint-disable-next-line no-console */
+  console.log('IndexedDB initialized successfully');
   } catch (error) {
-    console.error('Failed to initialize IndexedDB:', error);
+    /* eslint-disable-next-line no-console */
+  console.error('Failed to initialize IndexedDB:', error);
   }
 }
 
@@ -89,7 +91,7 @@ async function processChangelog(message) {
       }
       
       // Skip non-content edits for playback
-      if (['nm', 'mlti', 'rplc'].includes(entry.type)) continue;
+      if (['nm', 'mlti', 'rplc'].includes(entry.type)) {continue;}
       
       const revision = {
         revno: entry.revno,
@@ -161,6 +163,7 @@ async function processChangelog(message) {
     chrome.runtime.sendMessage({ msg: 'cleared', docId });
     
   } catch (error) {
+    /* eslint-disable-next-line no-console */
     console.error('Error processing changelog:', error);
     chrome.runtime.sendMessage({ msg: 'cleared', docId });
   }
