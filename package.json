@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "Watch and replay the writing process in Google Docs",
   "main": "src/background.js",
-  "type": "module",
+  "type": "commonjs",
   "scripts": {
     "test": "jest --coverage",
     "test:watch": "jest --watch",

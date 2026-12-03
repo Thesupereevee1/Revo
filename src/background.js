@@ -3,9 +3,9 @@
 // Modular implementation using indexedDB service and computation
 // ============================================================
 
-import { openDatabase } from './db-service.js';
-import { handleMessage } from './message-router.js';
-import { computeSessions, detectPasteEvents } from './computation.js';
+const { openDatabase } = require('./db-service.js');
+const { handleMessage } = require('./message-router.js');
+const { computeSessions, detectPasteEvents } = require('./computation.js');
 
 /**
  * Global state

@@ -20,8 +20,7 @@
   "permissions": ["identity", "identity.email", "storage"],
   "host_permissions": ["*://docs.google.com/*"],
   "background": {
-    "service_worker": "src/background.js",
-    "type": "module"
+    "service_worker": "src/background.js"
   },
   "web_accessible_resources": [
     {
