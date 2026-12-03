@@ -96,19 +96,19 @@ del {
 }
 
 #playpause_button {
-	background-image: url("chrome-extension://__MSG_@@extension_id__/images/crushed_button_undepressed.png");
+	background-image: url("images/crushed_button_undepressed.png");
 }
 
 #playpause_button:active {
-	background-image: url("chrome-extension://__MSG_@@extension_id__/images/crushed_button_depressed.png");
+	background-image: url("images/crushed_button_depressed.png");
 }
 
 #playpause_button #playpause_button_icon {
-  background-image: url("chrome-extension://__MSG_@@extension_id__/images/play.png");
+  background-image: url("images/play.png");
 }
 
 #playpause_button.playing #playpause_button_icon {
-	background-image: url("chrome-extension://__MSG_@@extension_id__/images/pause.png");
+	background-image: url("images/pause.png");
 }
 
 #leftstep {
@@ -117,14 +117,14 @@ del {
 	left: 40px;
 	width: 30px;
 	height: 21px;
-	background: url("chrome-extension://__MSG_@@extension_id__/images/stepper_buttons.png") 0 22px;
+	background: url("images/stepper_buttons.png") 0 22px;
 	overflow: hidden;
   -moz-user-select: none;
   -webkit-user-select: none;
 }
 
 #leftstep:active {
-	background: url("chrome-extension://__MSG_@@extension_id__/images/stepper_buttons.png") 0 66px;
+	background: url("images/stepper_buttons.png") 0 66px;
 }
 
 #rightstep {
@@ -133,7 +133,7 @@ del {
 	left: 70px;
 	width: 29px;
 	height: 21px;
-	background: url("chrome-extension://__MSG_@@extension_id__/images/stepper_buttons.png") 29px 22px;
+	background: url("images/stepper_buttons.png") 29px 22px;
 	overflow: hidden;
   
   -moz-user-select: none;
@@ -141,7 +141,7 @@ del {
 }
 
 #rightstep:active {
-	background: url("chrome-extension://__MSG_@@extension_id__/images/stepper_buttons.png") 29px 66px;
+	background: url("images/stepper_buttons.png") 29px 66px;
 }
 
 #timestamp {

@@ -540,7 +540,10 @@
 <a name='L475'></a><a href='#L475'>475</a>
 <a name='L476'></a><a href='#L476'>476</a>
 <a name='L477'></a><a href='#L477'>477</a>
-<a name='L478'></a><a href='#L478'>478</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L478'></a><a href='#L478'>478</a>
+<a name='L479'></a><a href='#L479'>479</a>
+<a name='L480'></a><a href='#L480'>480</a>
+<a name='L481'></a><a href='#L481'>481</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -590,6 +593,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -603,6 +607,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -802,6 +807,7 @@
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -1053,7 +1059,7 @@
       offset: index,
       limit: 50
     }, <span class="fstat-no" title="function not covered" >fu</span>nction (response) {
-<span class="cstat-no" title="statement not covered" >      if (!response) <span class="cstat-no" title="statement not covered" >return;</span></span>
+<span class="cstat-no" title="statement not covered" >      if (!response) {<span class="cstat-no" title="statement not covered" >return;}</span></span>
 &nbsp;
 <span class="cstat-no" title="statement not covered" >      for (var i = <span class="cstat-no" title="statement not covered" >0;</span> i &lt; response.length; i++) {</span>
 <span class="cstat-no" title="statement not covered" >        Revisions[i + index] = response[i];</span>
@@ -1067,7 +1073,8 @@
   // ----------------------------------------------------------------
   // Move slider by n steps
   // ----------------------------------------------------------------
-  var step = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >fu</span>nction (n) {</span>
+  /* eslint-disable-next-line no-unused-vars */
+  var _step = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >fu</span>nction (n) {</span>
     var current = <span class="cstat-no" title="statement not covered" >$('#revisionSlider').slider('option', 'value');</span>
 <span class="cstat-no" title="statement not covered" >    $('#revisionSlider').slider('option', 'value', current + n);</span>
   };
@@ -1080,7 +1087,8 @@
   // ----------------------------------------------------------------
   // Record extraction start
   // ----------------------------------------------------------------
-  var record_for_extraction = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >fu</span>nction () {</span>
+  /* eslint-disable-next-line no-unused-vars */
+  var _record_for_extraction = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >fu</span>nction () {</span>
 <span class="cstat-no" title="statement not covered" >    extracting = true;</span>
   };
 &nbsp;
@@ -1093,7 +1101,7 @@
       docId: docId
     }, <span class="fstat-no" title="function not covered" >fu</span>nction (response) {
 <span class="cstat-no" title="statement not covered" >      PasteEvents = response || [];</span>
-<span class="cstat-no" title="statement not covered" >      if (cb) <span class="cstat-no" title="statement not covered" >cb();</span></span>
+<span class="cstat-no" title="statement not covered" >      if (cb) {<span class="cstat-no" title="statement not covered" >cb();}</span></span>
     });
   };
 &nbsp;
@@ -1105,7 +1113,7 @@
 <span class="cstat-no" title="statement not covered" >    $('.paste-marker').remove();</span>
 <span class="cstat-no" title="statement not covered" >    $('.paste-chip').remove();</span>
 &nbsp;
-<span class="cstat-no" title="statement not covered" >    if (PasteEvents.length === 0) <span class="cstat-no" title="statement not covered" >return;</span></span>
+<span class="cstat-no" title="statement not covered" >    if (PasteEvents.length === 0) {<span class="cstat-no" title="statement not covered" >return;}</span></span>
 &nbsp;
     var slider = <span class="cstat-no" title="statement not covered" >$('#revisionSlider');</span>
     var sliderOffset = <span class="cstat-no" title="statement not covered" >slider.offset();</span>
@@ -1152,7 +1160,7 @@
 &nbsp;
 <span class="cstat-no" title="statement not covered" >          return false;</span>
         })
-        .on('mouseenter', <span class="fstat-no" title="function not covered" >fu</span>nction (e) {
+        .on('mouseenter', <span class="fstat-no" title="function not covered" >fu</span>nction (_e) {
           var tooltip = <span class="cstat-no" title="statement not covered" >$('&lt;div class="paste-tooltip"&gt;Possible paste: ' + paste.length + ' characters&lt;/div&gt;');</span>
 <span class="cstat-no" title="statement not covered" >          tooltip.appendTo('body');</span>
 &nbsp;
@@ -1165,7 +1173,7 @@
 &nbsp;
 <span class="cstat-no" title="statement not covered" >          $(this).data('tooltip', tooltip);</span>
         })
-        .on('mouseleave', <span class="fstat-no" title="function not covered" >fu</span>nction (e) {
+        .on('mouseleave', <span class="fstat-no" title="function not covered" >fu</span>nction (_e) {
           var tooltip = <span class="cstat-no" title="statement not covered" >$(this).data('tooltip');</span>
 <span class="cstat-no" title="statement not covered" >          if (tooltip) {</span>
 <span class="cstat-no" title="statement not covered" >            tooltip.remove();</span>
@@ -1198,7 +1206,7 @@
           zIndex: 9,
           cursor: 'help'
         })
-        .on('mouseenter', <span class="fstat-no" title="function not covered" >fu</span>nction (e) {
+        .on('mouseenter', <span class="fstat-no" title="function not covered" >fu</span>nction (_e) {
           var tooltip = <span class="cstat-no" title="statement not covered" >$('&lt;div class="paste-tooltip narrow"&gt;A note about possible pastes:&lt;br&gt;&lt;br&gt;• Docs written offline or with voice typing can sometimes generate large insertions that look like pastes&lt;br&gt;&lt;br&gt;• revo attempts to exclude internal cut-and-paste events, but may miss some&lt;/div&gt;');</span>
 <span class="cstat-no" title="statement not covered" >          tooltip.appendTo('body');</span>
 &nbsp;
@@ -1211,7 +1219,7 @@
 &nbsp;
 <span class="cstat-no" title="statement not covered" >          $(this).data('tooltip', tooltip);</span>
         })
-        .on('mouseleave', <span class="fstat-no" title="function not covered" >fu</span>nction (e) {
+        .on('mouseleave', <span class="fstat-no" title="function not covered" >fu</span>nction (_e) {
           var tooltip = <span class="cstat-no" title="statement not covered" >$(this).data('tooltip');</span>
 <span class="cstat-no" title="statement not covered" >          if (tooltip) {</span>
 <span class="cstat-no" title="statement not covered" >            tooltip.remove();</span>
@@ -1246,7 +1254,7 @@
       } else {
 <span class="cstat-no" title="statement not covered" >        pause();</span>
 <span class="cstat-no" title="statement not covered" >        $('#page').addClass('loading');</span>
-<span class="cstat-no" title="statement not covered" >        populateRevisionsStartingAtIndex(currentRevision + 1, <span class="fstat-no" title="function not covered" >fu</span>nction (index) {</span>
+<span class="cstat-no" title="statement not covered" >        populateRevisionsStartingAtIndex(currentRevision + 1, <span class="fstat-no" title="function not covered" >fu</span>nction (_index) {</span>
           var timeout = <span class="cstat-no" title="statement not covered" >goToSliderVal(currentRevision + 1);</span>
 <span class="cstat-no" title="statement not covered" >          playTimeout = setTimeout(<span class="fstat-no" title="function not covered" >fu</span>nction () { <span class="cstat-no" title="statement not covered" >play(); </span>}, realtime ? (timeout / speedup_factor) : PLAY_SPEED / speedup_factor);</span>
         });
@@ -1270,13 +1278,13 @@
   // Key handler
   // ----------------------------------------------------------------
   var playKey = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >fu</span>nction (e) {</span>
-<span class="cstat-no" title="statement not covered" >    if (e.keyCode == 32) {</span>
+<span class="cstat-no" title="statement not covered" >    if (e.keyCode === 32) {</span>
 <span class="cstat-no" title="statement not covered" >      e.preventDefault();</span>
 <span class="cstat-no" title="statement not covered" >      $('#playpause_button').click();</span>
-    } else <span class="cstat-no" title="statement not covered" >if (e.keyCode == 37) {</span>
+    } else <span class="cstat-no" title="statement not covered" >if (e.keyCode === 37) {</span>
 <span class="cstat-no" title="statement not covered" >      e.preventDefault();</span>
 <span class="cstat-no" title="statement not covered" >      $('#leftstep').click();</span>
-    } else <span class="cstat-no" title="statement not covered" >if (e.keyCode == 39) {</span>
+    } else <span class="cstat-no" title="statement not covered" >if (e.keyCode === 39) {</span>
 <span class="cstat-no" title="statement not covered" >      e.preventDefault();</span>
 <span class="cstat-no" title="statement not covered" >      $('#rightstep').click();</span>
     }
@@ -1285,9 +1293,10 @@
   // ----------------------------------------------------------------
   // Get selection HTML
   // ----------------------------------------------------------------
-  var get_selection = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >fu</span>nction () {</span>
+  /* eslint-disable-next-line no-unused-vars */
+  var _get_selection = <span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >fu</span>nction () {</span>
     var text = <span class="cstat-no" title="statement not covered" >window.getSelection();</span>
-<span class="cstat-no" title="statement not covered" >    if (text.type === 'None') <span class="cstat-no" title="statement not covered" >return;</span></span>
+<span class="cstat-no" title="statement not covered" >    if (text.type === 'None') {<span class="cstat-no" title="statement not covered" >return;}</span></span>
 &nbsp;
     var objRange = <span class="cstat-no" title="statement not covered" >text.getRangeAt(0);</span>
     var objClone = <span class="cstat-no" title="statement not covered" >objRange.cloneContents();</span>
@@ -1411,7 +1420,7 @@
     };
 &nbsp;
     // Load revisions starting at index 0
-<span class="cstat-no" title="statement not covered" >    populateRevisionsStartingAtIndex(0, <span class="fstat-no" title="function not covered" >fu</span>nction (index) {</span>
+<span class="cstat-no" title="statement not covered" >    populateRevisionsStartingAtIndex(0, <span class="fstat-no" title="function not covered" >fu</span>nction (_index) {</span>
       // Initialize revision slider
 <span class="cstat-no" title="statement not covered" >      $('#revisionSlider').slider({</span>
         min: 0,
@@ -1445,7 +1454,7 @@
 &nbsp;
     // Show stats page
 <span class="cstat-no" title="statement not covered" >    $('#show_stats').on('click', <span class="fstat-no" title="function not covered" >fu</span>nction () {</span>
-<span class="cstat-no" title="statement not covered" >      chrome.runtime.sendMessage({ msg: 'stats', docId: docId }, <span class="fstat-no" title="function not covered" >fu</span>nction (response) {</span>
+<span class="cstat-no" title="statement not covered" >      chrome.runtime.sendMessage({ msg: 'stats', docId: docId }, <span class="fstat-no" title="function not covered" >fu</span>nction (_response) {</span>
         // stats page opens in new tab
       });
 <span class="cstat-no" title="statement not covered" >      return false;</span>
@@ -1501,7 +1510,7 @@
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-12-03T03:37:27.117Z
+                at 2026-12-03T04:15:31.602Z
             </div>
         <script src="prettify.js"></script>
         <script>
