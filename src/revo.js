@@ -1,0 +1,384 @@
+// ============================================================
+// revo.js — Content script for Google Docs revision playback
+// Unminified and modularized from revo.min.js
+// ============================================================
+
+(function (root, factory) {
+  if (typeof define === 'function' && define.amd) {
+    define(['jquery'], factory);
+  } else if (typeof module === 'object' && module.exports) {
+    module.exports = factory(require('jquery'));
+  } else {
+    root.revo = factory(jQuery.noConflict);
+  }
+}(this, function ($) {
+  'use strict';
+
+  // ----------------------------------------------------------------
+  // Namespace
+  // ----------------------------------------------------------------
+  window.revo = window.revo || {};
+  var revo = window.revo;
+
+  // ----------------------------------------------------------------
+  // State
+  // ----------------------------------------------------------------
+  revo.token = null;
+  revo.email = null;
+  revo.revisionCount = null;
+  revo.firstMark = [];
+
+  // ----------------------------------------------------------------
+  // Helpers
+  // ----------------------------------------------------------------
+
+  function escapeHtml(text) {
+    var map = {
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'': '&#039;'
+    };
+    return text.replace(/[&<>"']/g, function (m) { return map[m]; });
+  }
+
+  function formatNumber(num) {
+    return ('' + num).replace(/(\d)(?=(\d{3})+(?!\d))/g, '$1,');
+  }
+
+  // ----------------------------------------------------------------
+  // Public API
+  // ----------------------------------------------------------------
+
+  revo.getDocId = function () {
+    var match = /\/document\/d\/(.*?)\//g.exec(location.pathname);
+    return match ? match[1] : null;
+  };
+
+  revo.getDocTitle = function () {
+    return document.title.split(' - ')[0];
+  };
+
+  revo.setToken = function (token) {
+    if (!revo.token) {
+      revo.token = token;
+      revo.getRevisionCount();
+    }
+  };
+
+  revo.setEmail = function (email) {
+    if (!revo.email) {
+      revo.email = email;
+    }
+  };
+
+  revo.setRevisionCount = function (count) {
+    revo.revisionCount = formatNumber(count);
+    $('#revision-count').text(revo.revisionCount);
+  };
+
+  revo.setAuthorMap = function (authorMap) {
+    chrome.runtime.sendMessage({
+      msg: 'set-author-map',
+      docId: revo.getDocId(),
+      authorMap: authorMap
+    });
+  };
+
+  // ----------------------------------------------------------------
+  // UI Initialization
+  // ----------------------------------------------------------------
+
+  $(document).ready(function () {
+    // Inject token extractor script
+    var script = document.createElement('script');
+    script.type = 'text/javascript';
+    script.src = chrome.runtime.getURL('injected.js');
+    document.body.appendChild(script);
+
+    window.addEventListener('tokenExtracted', function (e) {
+      revo.setToken(e.detail.token);
+      revo.setEmail(e.detail.email);
+    });
+
+    // Create the main REVO button
+    var revisionCountDisplay = revo.revisionCount
+      ? '<span style="padding-right: 2px;" id="revision-count">' + revo.revisionCount + '</span> revs'
+      : '<img src="https://cloud.githubusercontent.com/assets/21294/4969053/0b7748bc-6857-11e4-9985-89b361f919f8.gif"/> pending';
+
+    var revoBtn = $('<div>')
+      .attr({
+        role: 'button',
+        id: 'revo',
+        'class': 'goog-inline-block jfk-button jfk-button-standard docs-titlebar-button',
+        'aria-disabled': 'false',
+        'aria-pressed': 'false',
+        tabindex: '0',
+        'data-tooltip': 'Play back this document\'s history',
+        'aria-label': 'Play back this document\'s history',
+        alt: 'revo: Play back this document\'s history'
+      })
+      .css('-webkit-user-select', 'none')
+      .html('revo (' + revisionCountDisplay + ')');
+
+    revoBtn.prependTo($('.docs-titlebar-buttons'));
+
+    // Loading message (shown during changelog processing)
+    revoBtn.before('<div id="revo-message" style="display:none;"><span>Processing changelog...</span> ' +
+      '<img src="https://cloud.githubusercontent.com/assets/21294/4968082/0933ba06-6832-11e4-9039-f5877fca316b.gif"/></div>');
+
+    // Button click handler
+    revoBtn.on('click', function () {
+      if ($(this).attr('disabled') === 'disabled') return false;
+
+      chrome.runtime.sendMessage({
+        msg: 'clear-killed',
+        docId: revo.getDocId()
+      });
+
+      if ($('#revo-box:visible').length) {
+        $('#revo-box').hide();
+      } else {
+        chrome.runtime.sendMessage({
+          msg: 'get-last-revision',
+          docId: revo.getDocId()
+        }, function (response) {
+          if (response.seq > 0) {
+            $('#existing-revisions-count').text(formatNumber(parseInt(response.revno, 10)));
+            $('#revo-box').show();
+          } else {
+            $('#revo-message').show();
+            revo.getChangelog();
+          }
+        });
+      }
+      return false;
+    });
+
+    // Action buttons inside the revo-box
+    $('.docos-new-comment-button', '#revo-box').on('click', function () {
+      $('#revo-box').hide();
+      $('#progress').removeClass('killed');
+      chrome.runtime.sendMessage({
+        msg: 'clear-killed',
+        docId: revo.getDocId()
+      });
+
+      switch ($(this).attr('revo-action')) {
+        case 'rerender':
+          $('#revo-message').show();
+          revo.getChangelog();
+          break;
+        case 'playback':
+          chrome.runtime.sendMessage({
+            msg: 'preview',
+            docId: revo.getDocId()
+          });
+          break;
+        case 'delete':
+          $('#revo-message').show().find('span').text('Clearing existing revisions...');
+          chrome.runtime.sendMessage({
+            msg: 'delete',
+            docId: revo.getDocId()
+          });
+          break;
+      }
+      return false;
+    }).on('mouseover', function () {
+      $(this).addClass('jfk-button-hover');
+    }).on('mouseout', function () {
+      $(this).removeClass('jfk-button-hover');
+    });
+
+    // Info panel
+    var revoBox = $('<div>')
+      .attr({
+        id: 'revo-box',
+        'class': 'docs-docos-activitybox docos-enable-new-header',
+        'aria-label': 'revo box',
+        tabindex: '0'
+      })
+      .css('display', 'none')
+      .html([
+        '<div class="docs-docos-activitybox-inner" dir="ltr" style="text-align:left;">',
+          '<div class="docos docos-streampane-container docos-enable-docs-header" tabindex="0">',
+            '<div class="docos-streampane-content">',
+              '<div class="docos-streampane-header">',
+                '<div class="docos-new-comment-button jfk-button jfk-button-standard" role="button" revo-action="playback" aria-disabled="false" tabindex="0" style="-webkit-user-select:none;">',
+                  '<div class="docos-new-comment-icon docos-icon-insert-comment docos-icon"></div>',
+                  'Play <span id="existing-revisions-count">57</span> stored revisions',
+                '</div>',
+                '<div class="docos-new-comment-button jfk-button jfk-button-standard" role="button" revo-action="delete" aria-disabled="false" tabindex="0" style="-webkit-user-select:none;">',
+                  '<div class="docos-new-comment-icon docos-icon-insert-comment docos-icon"></div>',
+                  'Delete',
+                '</div>',
+                '<div class="docos-new-comment-button jfk-button jfk-button-standard" role="button" revo-action="rerender" aria-disabled="false" tabindex="0" style="-webkit-user-select:none;">',
+                  '<div class="docos-new-comment-icon docos-icon-insert-comment docos-icon"></div>',
+                  'Re-render',
+                '</div>',
+              '</div>',
+            '</div>',
+          '</div>',
+        '</div>'
+      ].join(''))
+      .appendTo('body');
+
+    // Modal overlay
+    $('<div id="modal-overlay" style="display:none;">').appendTo('body');
+
+    // Progress modal
+    var truncatedDocId = revo.getDocId().slice(0, 10) + '...' + revo.getDocId().slice(-10);
+
+    var progressModal = $([
+      '<div id="progress" style="display:none;">',
+        '<div id="modal-box">',
+          '<a href="#" id="modal-x"></a>',
+          '<h2 id="modal-title">Rendering revo for "' + escapeHtml(revo.getDocTitle()) + '"</h2>',
+          '<div id="modal-content" style="height:auto;">',
+            '<div id="entitlement-loader" style="margin-top:-20px;line-height:19px;margin-bottom:10px;display:none;">',
+              '<img src="https://cloud.githubusercontent.com/assets/21294/4969053/0b7748bc-6857-11e4-9985-89b361f919f8.gif" ',
+               'style="position:relative;top:3px;margin-right:5px;"/>Checking account status...</div>',
+            '<div class="solicitation" style="margin-top:-20px;line-height:19px;margin-bottom:10px;display:none;">',
+              '<span style="font-weight:bold;">Click view to see your replay!</span> ',
+              '<input class="sign-in" type="button" value="Click to show view button">',
+            '</div>',
+            '<div><ol id="upload-files-list">',
+              '<li class="upload-file">',
+                '<div class="upload-progress-bar"></div>',
+                '<div class="upload-file-info">',
+                  '<div class="filename-col">',
+                    '<img src="https://cloud.githubusercontent.com/assets/21294/4967993/00bf782e-682d-11e4-93e7-106fcf26f6a0.gif" ',
+                     'class="sprite sprite_web s_web_page_white_word">',
+                    '<span class="filename">' + escapeHtml(truncatedDocId) + '</span> ',
+                    '<span class="size">- <span id="so_far">0</span>/<span id="out_of">0</span> revs</span>',
+                  '</div>',
+                  '<div class="dest-col">',
+                    '<a href="#" class="dest" style="display:none;">Preview</a>',
+                    '<a id="subscribe_button" href="#" target="_blank" ',
+                     'style="display:inline-block;text-decoration:none !important;font-size:13px !important;padding:6px 15px !important;',
+                     'background-color:rgb(220,38,38) !important;color:white !important;border:none !important;border-radius:4px !important;',
+                     'cursor:pointer !important;line-height:1.5 !important;text-transform:none !important;height:18px;width:92px;margin-top:2px;">Subscribe now</a>',
+                  '</div>',
+                  '<div class="status-col"></div>',
+                  '<div class="time-col">estimating time left</div>',
+                  '<br class="clear">',
+                '</div>',
+              '</li>',
+            '</ol></div>',
+          '</div>',
+        '</div>',
+      '</div>'
+    ].join('')).appendTo('body');
+
+    // Hide subscribe button initially
+    $('#subscribe_button').hide();
+
+    // Preview link click handler
+    $('a.dest').on('click', function (e) {
+      e.preventDefault();
+      chrome.runtime.sendMessage({
+        msg: 'preview',
+        docId: revo.getDocId()
+      });
+    });
+
+    // AUTO-RUN sign-in flow
+    $('input.sign-in').trigger('click');
+
+    // Success callback — always grants entitlement in this build
+    var grantEntitlement = function (response) {
+      window.revoEntitled = true;
+      $('#entitlement-loader').hide();
+      $('.solicitation').hide();
+      $('#must-pay').hide();
+      $('#error').hide();
+      $('#trial').hide();
+      $('#subscribe_button').hide();
+      $('a.dest').show();
+    };
+
+    // Sign-in button handler
+    $('input.sign-in').on('click', function () {
+      $('#entitlement-loader').show();
+      $('.solicitation').hide();
+      chrome.runtime.sendMessage({
+        msg: 'sign-in',
+        docId: revo.getDocId()
+      }, grantEntitlement);
+      return false;
+    });
+
+    // Manual sign-in handlers
+    var handleManualSignIn = function (isUntrusted) {
+      $('#entitlement-loader').show();
+      var email = isUntrusted
+        ? $('#manual_email_untrusted').val()
+        : $('#manual_email_trusted').html();
+      var reason = $('#error-reason').html();
+      chrome.runtime.sendMessage({
+        msg: 'sign-in-manually',
+        manualEmail: email,
+        untrusted: isUntrusted,
+        errorReason: reason
+      }, grantEntitlement);
+      $('#must-pay').hide();
+    };
+
+    $('#manual_email_untrusted_submit').on('click', function () {
+      handleManualSignIn(true);
+      return false;
+    });
+    $('#manual_email_untrusted').on('keypress', function (e) {
+      if (e.which === 13) {
+        handleManualSignIn(true);
+        return false;
+      }
+    });
+    $('#manual_email_trusted_submit').on('click', function () {
+      handleManualSignIn(false);
+      return false;
+    });
+
+    // Close modal
+    $('#modal-x').on('click', function (e) {
+      e.preventDefault();
+      $('.solicitation').hide();
+      chrome.runtime.sendMessage({
+        msg: 'kill',
+        docId: revo.getDocId()
+      });
+      $('#modal-overlay').hide();
+      $('#progress').addClass('killed').hide();
+    });
+  });
+
+  // ----------------------------------------------------------------
+  // Runtime message listener
+  // ----------------------------------------------------------------
+  chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
+    switch (message.msg) {
+      case 'token':
+        revo.setToken(message.token);
+        break;
+      case 'cleared':
+        $('#revo-message').hide().find('span').text('Processing changelog...');
+        break;
+      case 'clearing':
+        $('#revo-message').show().find('span').text('Clearing existing revisions...');
+        break;
+      case 'progress':
+        if (!$('#progress').hasClass('killed')) {
+          $('#progress').show();
+          $('#modal-overlay').show();
+        }
+        revo.updateProgress(message.so_far, message.out_of);
+        break;
+      default:
+        console.log(message);
+    }
+    sendResponse('ok');
+  });
+
+  return revo;
+}));

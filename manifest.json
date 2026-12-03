@@ -1,0 +1,46 @@
+{
+  "update_url": "https://clients2.google.com/service/update2/crx",
+  "manifest_version": 3,
+  "name": "REVO",
+  "description": "Watch and replay the writing process in Google Docs",
+  "version": "0.0.1",
+  "content_scripts": [
+    {
+      "matches": [
+        "*://docs.google.com/document/*/edit*"
+      ],
+      "js": [
+        "jquery.js",
+        "jquery.scrollTo.min.js",
+        "moment.js",
+        "revo.min.js"
+      ],
+      "css": [
+        "progress.css"
+      ]
+    }
+  ],
+  "permissions": [
+    "identity",
+    "identity.email",
+    "storage"
+  ],
+  "host_permissions": [
+    "*://docs.google.com/*"
+  ],
+  "background": {
+    "service_worker": "background.min.js"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "images/*.png",
+        "images/*.gif",
+        "injected.js"
+      ],
+      "matches": [
+        "*://docs.google.com/*"
+      ]
+    }
+  ]
+}
