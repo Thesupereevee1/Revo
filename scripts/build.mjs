@@ -1,12 +1,17 @@
 // ============================================================
 // build.mjs — Build script for REVO Chrome Extension
-// Modernized from build.sh using Node.js
+//
+// Chrome MV3 service workers do NOT support CommonJS `require`.
+// `src/` stays pure CommonJS for Jest/Playwright-Node, but the
+// background service worker is BUNDLED with esbuild into a single
+// self-contained classic worker `dist/background.js` (no require/
+// export). Output is a loadable extension in ./dist/.
 // ============================================================
 
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { execSync } from 'child_process';
+import { build as esbuildBuild } from 'esbuild';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
@@ -16,95 +21,80 @@ const cssDir = path.join(rootDir, 'css');
 const distDir = path.join(rootDir, 'dist');
 const imagesDir = path.join(rootDir, 'images');
 
-/**
- * Ensure directory exists
- */
 function ensureDir(dir) {
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 }
 
-/**
- * Copy a file or directory
- */
 function copy(src, dest) {
-  if (fs.statSync(src).isDirectory()) {
-    fs.cpSync(src, dest, { recursive: true });
-  } else {
-    fs.copyFileSync(src, dest);
-  }
+  ensureDir(path.dirname(dest));
+  if (fs.statSync(src).isDirectory()) fs.cpSync(src, dest, { recursive: true });
+  else fs.copyFileSync(src, dest);
 }
 
-/**
- * Main build function
- */
-function build() {
+async function build() {
   console.log('Building REVO extension...');
-  
-  // Clean dist directory
-  if (fs.existsSync(distDir)) {
-    fs.rmSync(distDir, { recursive: true });
-  }
+
+  if (fs.existsSync(distDir)) fs.rmSync(distDir, { recursive: true });
   ensureDir(distDir);
-  
-  // Copy source files
-  const sourceFiles = ['helpers.js', 'revo.js', 'playback.js', 'stats.js'];
-  for (const file of sourceFiles) {
+
+  // --- Background service worker: bundle CJS graph -> single classic worker ---
+  await esbuildBuild({
+    entryPoints: [path.join(srcDir, 'background.js')],
+    outfile: path.join(distDir, 'background.js'),
+    bundle: true,
+    format: 'iife',          // classic service worker, no import/export
+    platform: 'browser',
+    target: ['chrome100'],
+    logLevel: 'silent'
+  });
+  console.log('  ✓ Bundled background service worker (dist/background.js)');
+
+  // --- Content scripts (pure CJS but loaded as classic content scripts;
+  //     these files don't `require` at runtime) -> dist/src/ ---
+  const contentScripts = ['helpers.js', 'revo.js', 'playback.js', 'stats.js'];
+  for (const file of contentScripts) {
     const srcFile = path.join(srcDir, file);
-    const destFile = path.join(distDir, file);
-    if (fs.existsSync(srcFile)) {
-      copy(srcFile, destFile);
-      console.log(`  ✓ Copied ${file}`);
-    }
+    if (fs.existsSync(srcFile)) copy(srcFile, path.join(distDir, 'src', file));
   }
-  
-  // Copy library files
-  const libFiles = fs.readdirSync(libDir).filter(f => f.endsWith('.js'));
-  for (const file of libFiles) {
-    copy(path.join(libDir, file), path.join(distDir, file));
+
+  // injected.js must be web-accessible + loaded in page main world
+  if (fs.existsSync(path.join(rootDir, 'injected.js'))) {
+    copy(path.join(rootDir, 'injected.js'), path.join(distDir, 'injected.js'));
   }
-  
-  // Copy CSS files
-  const cssFiles = fs.readdirSync(cssDir).filter(f => f.endsWith('.css'));
-  for (const file of cssFiles) {
-    copy(path.join(cssDir, file), path.join(distDir, file));
+
+  // Libraries -> dist/lib/
+  for (const file of fs.readdirSync(libDir).filter(f => f.endsWith('.js'))) {
+    copy(path.join(libDir, file), path.join(distDir, 'lib', file));
   }
-  
-  // Copy images
-  if (fs.existsSync(imagesDir)) {
-    copy(imagesDir, path.join(distDir, 'images'));
+
+  // CSS -> dist/css/
+  for (const file of fs.readdirSync(cssDir).filter(f => f.endsWith('.css'))) {
+    copy(path.join(cssDir, file), path.join(distDir, 'css', file));
   }
-  
-  // Copy HTML pages
-  const htmlPages = ['playback.html', 'stats.html'];
-  for (const page of htmlPages) {
+
+  // Images -> dist/images/
+  if (fs.existsSync(imagesDir)) copy(imagesDir, path.join(distDir, 'images'));
+
+  // HTML pages
+  for (const page of ['playback.html', 'stats.html']) {
     const srcPage = path.join(rootDir, page);
-    if (fs.existsSync(srcPage)) {
-      copy(srcPage, path.join(distDir, page));
-      console.log(`  ✓ Copied ${page}`);
-    }
+    if (fs.existsSync(srcPage)) copy(srcPage, path.join(distDir, page));
   }
-  
-  // Generate manifest for dist
+
+  // --- Manifest for dist: point service worker at bundled classic worker ---
   const originalManifest = JSON.parse(fs.readFileSync(path.join(rootDir, 'manifest.json'), 'utf8'));
-  
-  // Remove dev-only fields
   const distManifest = { ...originalManifest };
   delete distManifest.scripts;
-  
-  // Ensure background points to dist version
-  distManifest.background = {
-    service_worker: 'src/background.js'
-  };
-  
-  // Write manifest
+  delete distManifest.type; // classic service worker (not ESM); package "type" is Node-only
+
+  distManifest.background = { service_worker: 'background.js' }; // no "type":"module" => classic
+
   fs.writeFileSync(
     path.join(distDir, 'manifest.json'),
     JSON.stringify(distManifest, null, 2) + '\n'
   );
-  
-  console.log('\n✓ Build complete! Output in ./dist/');
+
+  console.log('\n✓ Build complete! Load ./dist as unpacked extension.');
 }
 
 build();
