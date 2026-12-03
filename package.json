@@ -11,12 +11,17 @@
     "build": "node scripts/build.mjs",
     "dev": "npm run build -- --watch"
   },
-  "keywords": ["chrome-extension", "google-docs", "revision-history"],
+  "keywords": [
+    "chrome-extension",
+    "google-docs",
+    "revision-history"
+  ],
   "license": "MIT",
   "devDependencies": {
+    "eslint": "^8.56.0",
     "jest": "^29.7.0",
     "jest-environment-jsdom": "^29.7.0",
-    "eslint": "^8.56.0"
+    "playwright": "^1.65.2"
   },
   "jest": {
     "testEnvironment": "jsdom",
@@ -29,7 +34,10 @@
       "!**/*.min.js"
     ],
     "coverageDirectory": "coverage",
-    "moduleFileExtensions": ["js", "json"],
+    "moduleFileExtensions": [
+      "js",
+      "json"
+    ],
     "transform": {
       "^.+\\.js$": "babel-jest"
     }
