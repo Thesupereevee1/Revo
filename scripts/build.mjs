@@ -62,6 +62,12 @@ async function build() {
     copy(path.join(rootDir, 'injected.js'), path.join(distDir, 'injected.js'));
   }
 
+  // Standalone page scripts referenced by playback.html / stats.html
+  for (const file of ['data-getter.js', 'data-getter-stats.js']) {
+    const srcFile = path.join(rootDir, file);
+    if (fs.existsSync(srcFile)) copy(srcFile, path.join(distDir, file));
+  }
+
   // Libraries -> dist/lib/
   for (const file of fs.readdirSync(libDir).filter(f => f.endsWith('.js'))) {
     copy(path.join(libDir, file), path.join(distDir, 'lib', file));
@@ -74,6 +80,8 @@ async function build() {
 
   // Images -> dist/images/
   if (fs.existsSync(imagesDir)) copy(imagesDir, path.join(distDir, 'images'));
+  // jQuery UI theme CSS references `css/images/ui-*`; ship there too.
+  if (fs.existsSync(imagesDir)) copy(imagesDir, path.join(distDir, 'css', 'images'));
 
   // HTML pages
   for (const page of ['playback.html', 'stats.html']) {

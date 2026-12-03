@@ -8,8 +8,15 @@
 // ============================================================
 const { test, expect, chromium } = require("@playwright/test");
 const path = require("path");
+const fs = require("fs");
 
-const extensionPath = path.resolve(__dirname, "..");
+// Load the BUILT extension (`npm run build` -> dist). repo-root src/background.js
+// is CommonJS and NOT loadable by Chrome MV3; dist/background.js is esbuild-
+// bundled classic worker. Fall back to repo root if dist not built.
+const repoRoot = path.resolve(__dirname, "..");
+const distPath = path.join(repoRoot, "dist");
+const extensionPath =
+  fs.existsSync(path.join(distPath, "manifest.json")) ? distPath : repoRoot;
 
 async function launchExtension() {
   // Use a persistent profile for signed-in Google Docs when provided.
