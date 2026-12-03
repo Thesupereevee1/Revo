@@ -10,13 +10,14 @@
         "*://docs.google.com/document/*/edit*"
       ],
       "js": [
-        "jquery.js",
-        "jquery.scrollTo.min.js",
-        "moment.js",
-        "revo.min.js"
+        "lib/jquery.js",
+        "lib/jquery.scrollTo.min.js",
+        "lib/moment.js",
+        "src/helpers.js",
+        "src/revo.js"
       ],
       "css": [
-        "progress.css"
+        "css/progress.css"
       ]
     }
   ],
@@ -29,7 +30,7 @@
     "*://docs.google.com/*"
   ],
   "background": {
-    "service_worker": "background.min.js"
+    "service_worker": "src/background.js"
   },
   "web_accessible_resources": [
     {
@@ -42,5 +43,8 @@
         "*://docs.google.com/*"
       ]
     }
-  ]
+  ],
+  "action": {
+    "default_title": "REVO"
+  }
 }

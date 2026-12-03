@@ -1,32 +1,4 @@
-# Dependencies / Libraries
-lib/
-
-# Minified build outputs
-*.min.js
-*.min.css
-
-# Build artifacts
-dist/
-
 # Node / npm
 node_modules/
 package-lock.json
-package.json
-
-# OS files
-.DS_Store
-Thumbs.db
-
-# Environment / secrets
-.env
-.env.local
-
-# Logs
-*.log
-npm-debug.log*
-
-# Editor
-.vscode/
-.idea/
-*.swp
-*.swo
+!.gitignore

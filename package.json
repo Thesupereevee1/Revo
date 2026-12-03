@@ -1,0 +1,37 @@
+{
+  "name": "revo",
+  "version": "0.0.1",
+  "description": "Watch and replay the writing process in Google Docs",
+  "main": "src/background.js",
+  "type": "module",
+  "scripts": {
+    "test": "jest --coverage",
+    "test:watch": "jest --watch",
+    "test:unit": "jest src/",
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build -- --watch"
+  },
+  "keywords": ["chrome-extension", "google-docs", "revision-history"],
+  "license": "MIT",
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "jest-environment-jsdom": "^29.7.0",
+    "eslint": "^8.56.0"
+  },
+  "jest": {
+    "testEnvironment": "jsdom",
+    "testMatch": [
+      "**/tests/**/*.test.js",
+      "**/src/**/*.test.js"
+    ],
+    "collectCoverageFrom": [
+      "src/**/*.js",
+      "!**/*.min.js"
+    ],
+    "coverageDirectory": "coverage",
+    "moduleFileExtensions": ["js", "json"],
+    "transform": {
+      "^.+\\.js$": "babel-jest"
+    }
+  }
+}
