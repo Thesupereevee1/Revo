@@ -59,12 +59,102 @@
     return document.title.split(' - ')[0];
   };
 
-  // Stub: revision count fetching handled by background script in this build.
-  // Original revo.min.js called an API; preserved as no-op to avoid breaking setToken.
-  revo.getRevisionCount = revo.getRevisionCount || function () { /* no-op */ };
+  // Fetch revision count from Google Docs revision tiles endpoint.
+  // Preserves original revo.min.js behavior; safely no-ops in non-browser/test envs.
+  revo.getRevisionCount = revo.getRevisionCount || function () {
+    if (typeof $ !== 'function' || typeof $.ajax !== 'function') {
+      return;
+    }
+    var docId = revo.getDocId();
+    if (!docId || !revo.token) {
+      return;
+    }
+    var metaEl = $('meta[itemprop=\'url\']').attr('content');
+    if (!metaEl) {
+      return;
+    }
+    var baseMatch = metaEl.match(/^(https:\/\/docs\.google\.com.*?\/document(?:\/u\/\d+)?\/d\/)/);
+    if (!baseMatch) {
+      return;
+    }
+    var baseUrl = baseMatch[1];
+    var tilesUrl = baseUrl + docId + '/revisions/tiles?id=' + docId + '&start=1&showDetailedRevisions=false&token=' + revo.token;
+    $.ajax({
+      type: 'get',
+      url: tilesUrl,
+      headers: { 'x-same-domain': 1 },
+      success: function (responseText) {
+        try {
+          var lines = String(responseText).split('\n');
+          var payload = JSON.parse(lines.length > 1 ? lines[1] : lines[0]);
+          var authorMap = {};
+          if (payload && payload.userMap) {
+            Object.keys(payload.userMap).forEach(function (key) {
+              authorMap['' + key] = payload.userMap[key].name;
+            });
+          }
+          var revisionCount = 0;
+          if (payload && payload.tileInfo && payload.tileInfo.length > 0) {
+            revisionCount = payload.tileInfo[payload.tileInfo.length - 1].end;
+          }
+          revo.setAuthorMap(authorMap);
+          revo.setRevisionCount(revisionCount);
+        } catch (e) { /* ignore malformed response */ }
+      },
+      error: function (jqXHR) {
+        if (jqXHR && jqXHR.status === 403) {
+          revo.disable();
+        } else if (jqXHR && jqXHR.status === 500) {
+          revo.setRevisionCount(0);
+        }
+      }
+    });
+  };
 
-  // Stub: changelog processing handled by background script in this build.
-  revo.getChangelog = revo.getChangelog || function () { /* no-op */ };
+  // Load changelog for current doc and forward to background script for processing.
+  revo.getChangelog = revo.getChangelog || function () {
+    if (typeof $ !== 'function' || typeof $.ajax !== 'function') {
+      return;
+    }
+    var docId = revo.getDocId();
+    if (!docId || !revo.token) {
+      return;
+    }
+    var metaEl = $('meta[itemprop=\'url\']').attr('content');
+    if (!metaEl) {
+      return;
+    }
+    var baseMatch = metaEl.match(/^(https:\/\/docs\.google\.com.*?\/document(?:\/u\/\d+)?\/d\/)/);
+    if (!baseMatch) {
+      return;
+    }
+    var baseUrl = baseMatch[1];
+    var revisionCount = parseInt(('' + (revo.revisionCount || 0)).replace(/,/g, ''), 10);
+    var changelogUrl = baseUrl + docId + '/revisions/load?id=' + docId + '&start=1&end=' + revisionCount + '&token=' + revo.token;
+    $.ajax({
+      type: 'get',
+      url: changelogUrl,
+      headers: { 'x-same-domain': 1 },
+      success: function (responseText) {
+        chrome.runtime.sendMessage({
+          msg: 'changelog',
+          docId: docId,
+          changelog: String(responseText)
+        });
+      },
+      error: function (jqXHR) {
+        var responseText = jqXHR && jqXHR.responseText ? jqXHR.responseText : '';
+        chrome.runtime.sendMessage({
+          msg: 'changelog',
+          docId: docId,
+          changelog: responseText
+        });
+      }
+    });
+  };
+
+  // `revo.disable` may not exist in all contexts; provide safe fallback.
+  revo.disable = revo.disable || function () { /* no-op */ };
 
   revo.setToken = function (token) {
     if (!revo.token) {
