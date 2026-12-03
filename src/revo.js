@@ -243,6 +243,12 @@
         chrome.runtime.sendMessage(message);
       }
     } catch (e) {
+      // If the extension context is invalidated (reload/update/remove while
+      // page open), no-op silently; the page must be reloaded to re-attach.
+      if (String((e && e.message) || e).indexOf('Extension context invalidated') !== -1) {
+        if (typeof callback === 'function') { callback(undefined); }
+        return;
+      }
       /* eslint-disable-next-line no-console */
       console.error('[REVO] safeSendMessage threw', message && message.msg, e);
       if (typeof callback === 'function') { callback(undefined); }

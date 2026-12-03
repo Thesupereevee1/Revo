@@ -174,7 +174,13 @@ async function processChangelog(message) {
  * Set up message listener
  */
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  handleMessage(message, sender, sendResponse);
+  // async handleMessage calls sendResponse AFTER await; must keep the port open.
+  Promise.resolve(handleMessage(message, sender, sendResponse)).catch((error) => {
+    /* eslint-disable-next-line no-console */
+    console.error('[REVO background] handleMessage failed', message && message.msg, error);
+    try { sendResponse({ error: error && error.message }); } catch (e) { /* port closed */ }
+  });
+  return true; // REQUIRED for async sendResponse; otherwise "message port closed before a response was received"
 });
 
 // Export for testing (CommonJS service worker)
