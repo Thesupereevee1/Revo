@@ -155,7 +155,7 @@
       // raw text; Google prefixes `)]}'\n`. We strip it before forwarding.
       dataType: 'text',
       success: function (responseText) {
-        chrome.runtime.sendMessage({
+        revo.safeSendMessage({
           msg: 'changelog',
           docId: docId,
           changelog: String(responseText).replace(/^\)\]\}'\s*/, '')
@@ -163,7 +163,7 @@
       },
       error: function (jqXHR) {
         var responseText = jqXHR && jqXHR.responseText ? jqXHR.responseText : '';
-        chrome.runtime.sendMessage({
+        revo.safeSendMessage({
           msg: 'changelog',
           docId: docId,
           changelog: String(responseText).replace(/^\)\]\}'\s*/, '')
@@ -193,8 +193,64 @@
     $('#revision-count').text(revo.revisionCount);
   };
 
+  // Chrome content scripts are invalidated when the extension is reloaded/
+  // updated/removed while the page stays open. `chrome.runtime` then throws
+  // "Extension context invalidated" and `chrome.runtime.getURL` returns
+  // `chrome-extension://invalid/...`. Detect and no-op instead of crashing.
+  revo.extensionContextValid = function () {
+    try {
+      if (typeof chrome === 'undefined' || !chrome.runtime) { return false; }
+      // Touching `id` throws "Extension context invalidated" once the
+      // extension is reloaded/updated/removed while the page is open.
+      void chrome.runtime.id;
+      // `sendMessage` exists on a live context; tests may stub it.
+      return typeof chrome.runtime.sendMessage === 'function';
+    } catch (e) {
+      return false;
+    }
+  };
+
+  revo.safeGetURL = function (p) {
+    try {
+      if (!revo.extensionContextValid()) { return ''; }
+      var url = chrome.runtime.getURL(p);
+      if (!url || url.indexOf('chrome-extension://invalid') === 0) { return ''; }
+      return url;
+    } catch (e) {
+      return '';
+    }
+  };
+
+  revo.safeSendMessage = function (message, callback) {
+    if (!revo.extensionContextValid()) {
+      if (typeof callback === 'function') { callback(undefined); }
+      return;
+    }
+    try {
+      if (typeof callback === 'function') {
+        chrome.runtime.sendMessage(message, function (response) {
+          // Reading chrome.runtime.lastError prevents "Unchecked runtime.lastError".
+          var lastError = chrome.runtime.lastError;
+          if (lastError) {
+            /* eslint-disable-next-line no-console */
+            console.error('[REVO] safeSendMessage lastError', message && message.msg, lastError.message || lastError);
+            callback(undefined);
+            return;
+          }
+          callback(response);
+        });
+      } else {
+        chrome.runtime.sendMessage(message);
+      }
+    } catch (e) {
+      /* eslint-disable-next-line no-console */
+      console.error('[REVO] safeSendMessage threw', message && message.msg, e);
+      if (typeof callback === 'function') { callback(undefined); }
+    }
+  };
+
   revo.setAuthorMap = function (authorMap) {
-    chrome.runtime.sendMessage({
+    revo.safeSendMessage({
       msg: 'set-author-map',
       docId: revo.getDocId(),
       authorMap: authorMap
@@ -205,11 +261,15 @@
   // UI Initialization
   // ----------------------------------------------------------------
   $(document).ready(function () {
-    // Inject token extractor script
-    var script = document.createElement('script');
-    script.type = 'text/javascript';
-    script.src = chrome.runtime.getURL('injected.js');
-    document.body.appendChild(script);
+    // Inject token extractor script. Skip if extension context invalidated
+    // (avoids `chrome-extension://invalid/...` -> net::ERR_FAILED).
+    var injectedSrc = revo.safeGetURL('injected.js');
+    if (injectedSrc && !document.querySelector('script[src$="injected.js"]')) {
+      var script = document.createElement('script');
+      script.type = 'text/javascript';
+      script.src = injectedSrc;
+      (document.body || document.documentElement).appendChild(script);
+    }
 
     window.addEventListener('tokenExtracted', function (e) {
       revo.setToken(e.detail.token);
@@ -246,7 +306,7 @@
     revoBtn.on('click', function () {
       if ($(this).attr('disabled') === 'disabled') {return false;}
       
-      chrome.runtime.sendMessage({
+      revo.safeSendMessage({
         msg: 'clear-killed',
         docId: revo.getDocId()
       });
@@ -254,7 +314,7 @@
       if ($('#revo-box:visible').length) {
         $('#revo-box').hide();
       } else {
-        chrome.runtime.sendMessage({
+        revo.safeSendMessage({
           msg: 'get-last-revision',
           docId: revo.getDocId()
         }, function (response) {
@@ -274,7 +334,7 @@
     $('.docos-new-comment-button', '#revo-box').on('click', function () {
       $('#revo-box').hide();
       $('#progress').removeClass('killed');
-      chrome.runtime.sendMessage({
+      revo.safeSendMessage({
         msg: 'clear-killed',
         docId: revo.getDocId()
       });
@@ -285,14 +345,14 @@
           revo.getChangelog();
           break;
         case 'playback':
-          chrome.runtime.sendMessage({
+          revo.safeSendMessage({
             msg: 'preview',
             docId: revo.getDocId()
           });
           break;
         case 'delete':
           $('#revo-message').show().find('span').text('Clearing existing revisions...');
-          chrome.runtime.sendMessage({
+          revo.safeSendMessage({
             msg: 'delete',
             docId: revo.getDocId()
           });
@@ -389,7 +449,7 @@
     // Preview link click handler
     $('a.dest').on('click', function (e) {
       e.preventDefault();
-      chrome.runtime.sendMessage({
+      revo.safeSendMessage({
         msg: 'preview',
         docId: revo.getDocId()
       });
@@ -414,7 +474,7 @@
     $('input.sign-in').on('click', function () {
       $('#entitlement-loader').show();
       $('.solicitation').hide();
-      chrome.runtime.sendMessage({
+      revo.safeSendMessage({
         msg: 'sign-in',
         docId: revo.getDocId()
       }, grantEntitlement);
@@ -428,7 +488,7 @@
         ? $('#manual_email_untrusted').val()
         : $('#manual_email_trusted').html();
       var reason = $('#error-reason').html();
-      chrome.runtime.sendMessage({
+      revo.safeSendMessage({
         msg: 'sign-in-manually',
         manualEmail: email,
         untrusted: isUntrusted,
@@ -456,7 +516,7 @@
     $('#modal-x').on('click', function (e) {
       e.preventDefault();
       $('.solicitation').hide();
-      chrome.runtime.sendMessage({
+      revo.safeSendMessage({
         msg: 'kill',
         docId: revo.getDocId()
       });
@@ -468,7 +528,8 @@
   // ----------------------------------------------------------------
   // Runtime message listener
   // ----------------------------------------------------------------
-  chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
+  if (!revo.extensionContextValid() || !chrome.runtime.onMessage) { return; }
+  try { chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
     switch (message.msg) {
       case 'token':
         revo.setToken(message.token);
@@ -491,8 +552,8 @@
         console.log(message);
     }
     sendResponse('ok');
-  });
-  
+  }); } catch (e) { /* extension context invalidated */ }
+
   // Return the revo object
   return revo;
 }));
