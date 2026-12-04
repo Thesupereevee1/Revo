@@ -28,20 +28,28 @@ function openDatabase() {
       resolve(db);
     };
     
-    request.onupgradeneeded = (event) => {
+    request.onupgradeneeded = async (event) => {
       const database = event.target.result;
       const oldVersion = event.oldVersion || 0;
 
       // Revisions store - keyed by [docId, revno] so separate documents
       // never overwrite each other, and re-processing a revision updates
-      // it in place. (v1 keyed by `revno` alone; recreate on upgrade.)
+      // it in place. v1 keyed by `revno` alone; on upgrade rebuild it and
+      // PRESERVE the existing rows (no data loss; 0.01 never wiped the
+      // DB on a schema bump).
       if (database.objectStoreNames.contains(REVISIONS_STORE) && oldVersion < 2) {
-        database.deleteObjectStore(REVISIONS_STORE);
-      }
-      if (!database.objectStoreNames.contains(REVISIONS_STORE)) {
-        const revisionsStore = database.createObjectStore(REVISIONS_STORE, { keyPath: ['docId', 'revno'] });
-        revisionsStore.createIndex('docId', 'docId', { unique: false });
-        revisionsStore.createIndex('timestamp', 'timestamp', { unique: false });
+        const oldStore = event.target.transaction.objectStore(REVISIONS_STORE);
+        // Read the legacy rows to completion BEFORE deleting the store:
+        // dropping a store that still has an in-flight request aborts the
+        // upgrade transaction (strict implementations, incl. the test shim).
+        const legacyRows = await new Promise((resolve) => {
+          const req = oldStore.getAll();
+          req.onsuccess = () => {resolve(req.result || []);};
+          req.onerror = () => {resolve([]);}
+        });
+        rebuildRevisionsStore(database, legacyRows);
+      } else if (!database.objectStoreNames.contains(REVISIONS_STORE)) {
+        rebuildRevisionsStore(database, []);
       }
       
       // Sessions store
@@ -67,6 +75,29 @@ function openDatabase() {
         timelineStore.createIndex('docId', 'docId', { unique: false });
       }
     };
+  });
+}
+
+/**
+ * Rebuild the revisions store with the v2 compound key, copying any legacy
+ * (v1, revno-keyed) rows across so an upgrade never loses user data.
+ *
+ * `null`/`undefined` are not valid IndexedDB keys, so legacy rows that
+ * predate the `docId` field are stored under this sentinel docId to keep
+ * them intact and queryable.
+ */
+const UNKNOWN_DOC_ID = '(undocumented)';
+
+function rebuildRevisionsStore(database, legacyRows) {
+  if (database.objectStoreNames.contains(REVISIONS_STORE)) {
+    database.deleteObjectStore(REVISIONS_STORE);
+  }
+  const revisionsStore = database.createObjectStore(REVISIONS_STORE, { keyPath: ['docId', 'revno'] });
+  revisionsStore.createIndex('docId', 'docId', { unique: false });
+  revisionsStore.createIndex('timestamp', 'timestamp', { unique: false });
+  legacyRows.forEach((row) => {
+    const docId = (row.docId !== undefined && row.docId !== null) ? row.docId : UNKNOWN_DOC_ID;
+    revisionsStore.put({ ...row, docId });
   });
 }
 
@@ -360,6 +391,7 @@ function deleteDocumentData(docId) {
 }
 
 module.exports = {
+  UNKNOWN_DOC_ID,
   openDatabase,
   saveRevision,
   getRevisions,

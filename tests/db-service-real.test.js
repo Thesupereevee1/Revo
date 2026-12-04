@@ -78,6 +78,44 @@ describe('db-service against real IndexedDB', () => {
     expect(await service.getTimeline('B')).toHaveLength(1);
   });
 
+  it('v1 -> v2 upgrade preserves legacy revisions (no data loss)', async () => {
+    // Seed a v1 database: revisions keyed by `revno` alone (pre-docId).
+    const factory = new IDBFactory();
+    global.indexedDB = factory;
+    await new Promise((resolve, reject) => {
+      const req = factory.open('revo', 1);
+      req.onupgradeneeded = (event) => {
+        event.target.result.createObjectStore('revisions', { keyPath: 'revno' });
+      };
+      req.onsuccess = () => {
+        const v1db = req.result;
+        const txn = v1db.transaction('revisions', 'readwrite');
+        const store = txn.objectStore('revisions');
+        store.put({ revno: 1, docId: 'A', timestamp: 100, uid: 'u' });
+        // Oldest v1 rows may not have had docId at all.
+        store.put({ revno: 2, timestamp: 200, uid: 'u' });
+        txn.oncomplete = () => { v1db.close(); resolve(); };
+        txn.onerror = () => reject(txn.error);
+      };
+      req.onerror = () => reject(req.error);
+    });
+
+    jest.resetModules();
+    const service = require('../src/db-service');
+    const { UNKNOWN_DOC_ID } = service;
+    await service.openDatabase(); // opens v2 over the v1 database
+
+    // docId-keyed rows survive the schema rebuild.
+    const a = await service.getRevisions('A', 0, 1000);
+    expect(a.map(r => r.revno)).toEqual([1]);
+    expect(a[0].timestamp).toBe(100);
+
+    // Rows without a legacy docId are preserved under the sentinel docId
+    // (null/undefined are not valid IndexedDB keys).
+    const orphans = await service.getRevisions(UNKNOWN_DOC_ID, 0, 1000);
+    expect(orphans.map(r => r.revno)).toEqual([2]);
+  });
+
   it('getLastRevision returns the last revision for the doc', async () => {
     await service.saveRevision({ revno: 1, docId: 'A', timestamp: 100, uid: 'u' });
     await service.saveRevision({ revno: 2, docId: 'A', timestamp: 200, uid: 'u' });
