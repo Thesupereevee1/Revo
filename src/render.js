@@ -131,4 +131,4 @@ function reconstructRevisions(entries) {
   return revisions;
 }
 
-module.exports = { reconstructRevisions, escapeHtml };
+module.exports = { reconstructRevisions, escapeHtml, flattenForRender };

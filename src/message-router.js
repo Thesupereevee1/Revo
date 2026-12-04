@@ -11,7 +11,8 @@ const {
   normalizeChanges,
   extractAuthorMap
 } = require('./changelog');
-const { reconstructRevisions } = require('./render');
+const { reconstructRevisions, flattenForRender } = require('./render');
+const CONTENT_TYPES = ['is', 'ds', 'iss', 'dss', 'msfd'];
 
 /**
  * Map of message handlers
@@ -137,6 +138,21 @@ const messageHandlers = {
     }
   },
   
+  /** Entitlement check (original; always-grant in this build).
+   *  Original reads userEmail + userChromeUUID, returns
+   *  {entitlementStatus:{has_active_subscription:true}, client_reference_id}. */
+  'check-entitlement': async (message, sender, sendResponse) => {
+    let email = message.userEmail || '';
+    try {
+      const stored = await new Promise((resolve) => {
+        if (chrome.storage && chrome.storage.local) { chrome.storage.local.get(['userEmail'], resolve); }
+        else { resolve({}); }
+      });
+      email = message.userEmail || stored.userEmail || email;
+    } catch (e) { /* storage unavailable */ }
+    sendResponse({ entitlementStatus: { has_active_subscription: true }, client_reference_id: email });
+  },
+
   /** Sign-in callback */
   'sign-in': async (message, sender, sendResponse) => {
     // Always grant entitlement in this build
@@ -156,7 +172,10 @@ const messageHandlers = {
       // anti-XSSI `)]}'` prefix, JSON on the last line, change list in
       // `changelog` (array-of-tuples, `ty`) OR synthetic `changes`.
       const parsedData = parseChangelogPayload(message.changelog);
-      const changes = normalizeChanges(extractChanges(parsedData));
+      const rawChanges = normalizeChanges(extractChanges(parsedData));
+      // Persist only content-affecting ops, flattened (original buildRevisions:
+      // mlti->mts, nm->nmc, rplc->snapshot; CONTENT_TYPES is/ds/iss/dss/msfd).
+      const changes = flattenForRender(rawChanges).filter(e => CONTENT_TYPES.includes(e.type || e.ty));
       
       // Rebuild rendered `content` snapshots for playback (original `rendered`).
       const renderedContentByRevno = new Map(

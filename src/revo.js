@@ -318,6 +318,9 @@
     revoBtn.on('click', function () {
       if ($(this).attr('disabled') === 'disabled') {return false;}
 
+      // Original sends check-entitlement on click (always-grant build still routes it).
+      revo.safeSendMessage({ msg: 'check-entitlement', userEmail: revo.email || '' });
+
       // Reset kill state so progress can re-show (original removes 'killed').
       $('#progress').removeClass('killed');
 

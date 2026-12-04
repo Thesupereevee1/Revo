@@ -13,15 +13,23 @@ const SESSION_GAP_MS = 10 * 60 * 1000;
  */
 function computeTimeline(revisions) {
   if (!revisions || revisions.length === 0) {return [];}
-  
-  return revisions.map((rev, index) => ({
-    id: index + 1,
-    docId: rev.docId,
-    timestamp: rev.timestamp,
-    character_count: rev.character_count || 0,
-    start_i: rev.start_i || 0,
-    uid: rev.uid
-  }));
+  const CONTENT = ['is', 'ds', 'iss', 'dss', 'msfd'];
+  const docId = revisions[0] ? revisions[0].docId : null;
+  let out = [];
+  let prev = null;
+  for (const rev of revisions) {
+    if (rev.type && !CONTENT.includes(rev.type)) {continue;}
+    const c = { timestamp: rev.timestamp, character_count: rev.character_count || 0, start_i: rev.start_i || 0, uid: rev.uid };
+    if (prev && prev.timestamp === c.timestamp && prev.character_count === c.character_count && prev.start_i === c.start_i) {continue;}
+    out.push(c); prev = c;
+  }
+  if (out.length > 2500) {
+    const step = Math.ceil(out.length / 2500);
+    const sampled = [];
+    for (let i = 0; i < out.length; i += step) {sampled.push(out[i]);}
+    out = sampled;
+  }
+  return out.map((c, i) => ({ id: i + 1, docId, timestamp: c.timestamp, character_count: c.character_count, start_i: c.start_i, uid: c.uid }));
 }
 
 /**
@@ -30,40 +38,35 @@ function computeTimeline(revisions) {
  */
 function computeSessions(revisions, authorMap = {}) {
   if (!revisions || revisions.length === 0) {return [];}
-  
+  // Original computeWritingSessions: per-author sessions, 10-minute gap.
   const sessions = [];
-  let currentSession = null;
-  
+  const open = {}; // uid -> current session
+  const revStr = (r) => String(r.revno !== undefined ? r.revno : '');
+
   for (const revision of revisions) {
-    const revisionTime = revision.timestamp;
-    
-    if (!currentSession || 
-        (revisionTime - currentSession.lastTimestamp > SESSION_GAP_MS)) {
-      // Start new session
-      currentSession = {
-        start_timestamp: revisionTime,
-        end_timestamp: revisionTime,
-        lastTimestamp: revisionTime,
-        uid: revision.uid,
-        revisions_count: 1,
-        duration: 0
-      };
-      sessions.push(currentSession);
+    const uid = revision.uid;
+    const ts = revision.timestamp;
+    let cur = open[uid];
+    if (!cur || (ts - cur.end_timestamp > SESSION_GAP_MS)) {
+      if (cur) { sessions.push(cur); }
+      cur = { uid, start_timestamp: ts, end_timestamp: ts,
+        start_revision: revStr(revision), end_revision: revStr(revision),
+        revisions_count: 1, duration: 0 };
+      open[uid] = cur;
     } else {
-      // Continue existing session
-      currentSession.end_timestamp = revisionTime;
-      currentSession.revisions_count++;
+      cur.end_timestamp = ts;
+      cur.end_revision = revStr(revision);
+      cur.revisions_count++;
     }
-    
-    currentSession.lastTimestamp = revisionTime;
   }
-  
-  // Calculate durations
-  for (const session of sessions) {
+  Object.keys(open).forEach(uid => sessions.push(open[uid]));
+
+  sessions.sort((a, b) => a.start_timestamp - b.start_timestamp);
+  sessions.forEach((session, i) => {
+    session.seq = i;
     session.duration = session.end_timestamp - session.start_timestamp;
     session.user = authorMap[session.uid] || session.uid;
-  }
-  
+  });
   return sessions;
 }
 
@@ -159,8 +162,22 @@ function getAverageInterval(revisions) {
   return sum / count;
 }
 
+function precomputeStats(revisions, authorMap) {
+  authorMap = authorMap || {};
+  const list = revisions || [];
+  const timeline = computeTimeline(list);
+  const sessions = computeSessions(list, authorMap);
+  const tabNames = {};
+  list.forEach((op) => {
+    if ((op.type === 'ac' || op.ty === 'ac') && op.d && op.d[0] && op.d[1] && op.d[1][1]) { tabNames[op.d[0]] = op.d[1][1]; }
+    if ((op.type === 'ucp' || op.ty === 'ucp') && op.d && op.d[0] && op.d[1] && op.d[1][1] && op.d[1][1][1]) { tabNames[op.d[0]] = op.d[1][1][1]; }
+  });
+  return { timeline, sessions, tabNames };
+}
+
 // Export functions (CommonJS)
 module.exports = {
+  precomputeStats,
   computeTimeline,
   computeSessions,
   detectPasteEvents,
