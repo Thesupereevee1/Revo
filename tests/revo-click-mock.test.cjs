@@ -58,6 +58,11 @@ test('Revo button click triggers changelog and re-click shows stored revisions',
     const errors = [];
     page.on('console', m => { if (m.type() === 'error') { errors.push(m.text()); } });
     page.on('pageerror', e => errors.push(String(e)));
+    // CSS must use extension-absolute image URLs, never docs-relative ones.
+    await page.route('https://docs.google.com/document/**/images/**', r => {
+      requests.push('BAD-IMAGE-' + r.request().url());
+      return r.fulfill({ status: 404, body: '' });
+    });
 
     await page.goto(DOC_URL, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#revo', { timeout: 15000 });
@@ -70,8 +75,23 @@ test('Revo button click triggers changelog and re-click shows stored revisions',
 
     // The FIRST click must end with an actionable UI (no "nothing pops up").
     await page.waitForTimeout(2000); // allow cleared -> get-last-revision roundtrip
+    await expect(page.locator('#revo-message')).toBeHidden();
     await expect(page.locator('#revo-box')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('#existing-revisions-count')).toHaveText('2');
+
+    // Completed progress modal with the "View" link must stay open (0.01 parity).
+    await expect(page.locator('#progress')).toBeVisible();
+    await expect(page.locator('#progress a.dest')).toHaveText('View');
+
+    // 404 regression: no sprite should be requested from the docs URL.
+    expect(requests.filter(u => u.startsWith('BAD-IMAGE-'))).toEqual([]);
+
+    // Clicking View opens playback and dismisses the modal.
+    const playbackPromise = context.waitForEvent('page', { timeout: 10000 });
+    await page.click('#progress a.dest');
+    const playback = await playbackPromise;
+    expect(playback.url()).toContain('/playback.html');
+    await expect(page.locator('#progress')).toBeHidden();
 
     // Regression: overlay must NOT block a second real click.
     await page.click('#revo', { timeout: 5000 });

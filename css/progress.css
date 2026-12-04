@@ -7,6 +7,8 @@
   z-index: 999;
   background-color: #3d464d;
   opacity: 0.6;
+  /* decorative dimmer only; must not intercept clicks on the page/Revo button */
+  pointer-events: none;
 }
 
 #progress {
@@ -36,7 +38,7 @@
   cursor: pointer;
   width: 11px;
   height: 11px;
-  background-image: url("images/x-vflYKfRuL.png");
+  background-image: url("chrome-extension://__MSG_@@extension_id__/images/x-vflYKfRuL.png");
   background-repeat: no-repeat;
   margin-top: 30px;
   margin-right: 30px;
@@ -131,7 +133,7 @@ li.upload-file.complete .upload-progress-bar {
 
 .filename-col img {
   margin: 10px 3px -3px 8px;
-/*  background-image: url("images/web_sprites-vflaWps-P.png");*/
+/*  background-image: url("chrome-extension://__MSG_@@extension_id__/images/web_sprites-vflaWps-P.png");*/
   -webkit-background-size: auto auto;
 /*  background-position: left -126px;*/
 }
@@ -139,7 +141,7 @@ li.upload-file.complete .upload-progress-bar {
 .sprite-web {
   width: 16px;
   height: 16px;
-  background-image: url("images/web_sprites-vflaWps-P.png");
+  background-image: url("chrome-extension://__MSG_@@extension_id__/images/web_sprites-vflaWps-P.png");
   background-repeat: no-repeat;
   background-position: 0 16px;
 }
@@ -180,7 +182,7 @@ a.dest {
   right: 10px;
   width: 11px;
   height: 11px;
-  background-image: url("images/x-small-inactive-vflYKfRuL.png");
+  background-image: url("chrome-extension://__MSG_@@extension_id__/images/x-small-inactive-vflYKfRuL.png");
 }
 
 .sprite_web {
@@ -190,7 +192,7 @@ a.dest {
 }
 
 .s_web_page_white_word {
-  background-image: url("images/web_sprites-vflaWps-P.png");
+  background-image: url("chrome-extension://__MSG_@@extension_id__/images/web_sprites-vflaWps-P.png");
   background-size: auto auto;
   -webkit-background-size: auto auto;
 }
@@ -200,7 +202,7 @@ a.dest {
 }
 
 .s_web_s_check {
- background-image: url("images/web_sprites-vflaWps-P.png"); 
+ background-image: url("chrome-extension://__MSG_@@extension_id__/images/web_sprites-vflaWps-P.png"); 
  background-size: auto auto;
  -webkit-background-size: auto auto;
  background-position: left -10285px;
@@ -242,7 +244,7 @@ a.dest {
 }
 
 .docos-new-comment-button[revo-action="playback"] .docos-icon {
-  background-image: url("images/jfk_sprite115.png");
+  background-image: url("chrome-extension://__MSG_@@extension_id__/images/jfk_sprite115.png");
   background-repeat: no-repeat;
   background-position: -21px -760px;
   height: 14px;
@@ -250,7 +252,7 @@ a.dest {
 }
 
 .docos-new-comment-button[revo-action="delete"] .docos-icon {
-  background-image: url("images/jfk_sprite115.png");
+  background-image: url("chrome-extension://__MSG_@@extension_id__/images/jfk_sprite115.png");
   background-repeat: no-repeat;
   background-position: 0px -2040px;
   height: 14px;
@@ -258,7 +260,7 @@ a.dest {
 }
 
 .docos-new-comment-button[revo-action="rerender"] .docos-icon {
-  background-image: url("images/jfk_sprite115.png");
+  background-image: url("chrome-extension://__MSG_@@extension_id__/images/jfk_sprite115.png");
   background-repeat: no-repeat;
   background-position: 0px -1452px;
   height: 14px;

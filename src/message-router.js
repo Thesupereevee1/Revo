@@ -255,8 +255,10 @@ const messageHandlers = {
       
       // Original sends `clearing` before clearing, `progress` per revision,
       // and `cleared` to hide `#revo-message`. Broadcast to the doc's tab.
-      notifyDoc(message.docId, { msg: 'progress', so_far: changes.length, out_of: changes.length });
+      // Original 0.01 sends `cleared` before the final progress, so the
+      // completed modal (with its View link) remains visible at the end.
       notifyDoc(message.docId, { msg: 'cleared' });
+      notifyDoc(message.docId, { msg: 'progress', so_far: changes.length, out_of: changes.length });
       sendResponse({ success: true, revisionsCount: changes.length });
     } catch (error) {
       /* eslint-disable-next-line no-console */

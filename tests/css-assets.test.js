@@ -15,8 +15,9 @@ describe('CSS asset image references', () => {
   // Parse CSS files for image URL references
   function parseCssImageReferences(cssContent) {
     const references = new Set();
-    // Match url("images/...") and url('../images/...') and url("./images/...")
-    const regex = /url\((['"]?)(?:\.\.\/|\.\/)?images\/([^'"]+)\1\)/g;
+    // Match url("images/..."), url('../images/...'), url("./images/...") and
+    // url("chrome-extension://__MSG_@@extension_id__/images/...") (content-script CSS).
+    const regex = /url\((['"]?)(?:chrome-extension:\/\/__MSG_@@extension_id__\/)?(?:\.\.\/|\.\/)?images\/([^'"]+)\1\)/g;
     let match;
     while ((match = regex.exec(cssContent)) !== null) {
       references.add(match[2]);
@@ -34,17 +35,19 @@ describe('CSS asset image references', () => {
     });
   });
 
-  it('should reference images/ directory correctly (not chrome-extension://)', () => {
-    cssFiles.forEach((cssFile) => {
-      const cssPath = path.join(cssDir, cssFile);
-      const cssContent = fs.readFileSync(cssPath, 'utf8');
-      // Should NOT contain chrome-extension:// placeholder
-      expect(cssContent).not.toContain('chrome-extension://__MSG_@@extension_id__/');
-      // Referenced images should use images/ prefix
-      const references = parseCssImageReferences(cssContent);
-      references.forEach(ref => {
-        expect(ref).not.toMatch(/^\.\.\//); // shouldn't have ../ since images/ is at root
-      });
+  it('should reference images/ with extension-absolute URLs in content CSS', () => {
+    // progress.css is injected into docs.google.com; relative images/... would
+    // resolve against the docs URL (404). Original 0.01 uses absolute URLs.
+    const progressCss = fs.readFileSync(path.join(cssDir, 'progress.css'), 'utf8');
+    const references = parseCssImageReferences(progressCss);
+    expect(references.size).toBeGreaterThan(0);
+    expect(progressCss).toContain('chrome-extension://__MSG_@@extension_id__/images/');
+
+    // playback.css loads as an extension page stylesheet: relative ../images is fine.
+    const playbackCss = fs.readFileSync(path.join(cssDir, 'playback.css'), 'utf8');
+    expect(playbackCss).not.toContain('chrome-extension://__MSG_@@extension_id__/');
+    parseCssImageReferences(playbackCss).forEach(ref => {
+      expect(ref).not.toMatch(/^\.\.\//);
     });
   });
 

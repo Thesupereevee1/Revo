@@ -487,6 +487,9 @@
     // Preview link click handler
     $('a.dest').on('click', function (e) {
       e.preventDefault();
+      // Dismiss the modal when the user actually chooses View.
+      $('#progress').hide();
+      $('#modal-overlay').hide();
       revo.safeSendMessage({
         msg: 'preview',
         docId: revo.getDocId()
@@ -615,10 +618,9 @@
         break;
       case 'cleared':
         $('#revo-message').hide().find('span').text('Processing changelog...');
-        // Progress overlay is position:fixed full-screen; leaving it visible
-        // swallows every subsequent #revo click. Hide it when work completes.
-        $('#progress').hide();
-        $('#modal-overlay').hide();
+        // Original 0.01 only hides #revo-message here. The completed #progress
+        // modal (with its "View" link) stays up until the user clicks View/X.
+        // The overlay uses pointer-events:none, so it cannot swallow clicks.
         // First click had no stored revisions at click time; after processing
         // there are. Re-check so #revo-box appears without a second click.
         revo.safeSendMessage({
