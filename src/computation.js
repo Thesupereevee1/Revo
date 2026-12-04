@@ -19,7 +19,7 @@ function computeTimeline(revisions) {
   let prev = null;
   for (const rev of revisions) {
     if (rev.type && !CONTENT.includes(rev.type)) {continue;}
-    const c = { timestamp: rev.timestamp, character_count: rev.character_count || 0, start_i: rev.start_i || 0, uid: rev.uid };
+    const c = { timestamp: rev.timestamp, character_count: (rev.document_length !== undefined ? rev.document_length : (rev.character_count || 0)), start_i: rev.start_i || 0, uid: rev.uid };
     if (prev && prev.timestamp === c.timestamp && prev.character_count === c.character_count && prev.start_i === c.start_i) {continue;}
     out.push(c); prev = c;
   }

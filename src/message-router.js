@@ -179,7 +179,7 @@ const messageHandlers = {
       
       // Rebuild rendered `content` snapshots for playback (original `rendered`).
       const renderedContentByRevno = new Map(
-        reconstructRevisions(changes).map(r => [String(r.revno), r.content])
+        reconstructRevisions(changes).map(r => [String(r.revno), r])
       );
 
       // Store revisions
@@ -196,7 +196,8 @@ const messageHandlers = {
           tab: entry.tab !== undefined ? entry.tab : (entry.nmr ? entry.nmr[1] : null),
           character_count: inserted.length || 0,
           start_i: startIndexOf(entry),
-          content: renderedContentByRevno.get(String(entry.revno)) || null
+          document_length: (renderedContentByRevno.get(String(entry.revno)) || {}).character_count,
+          content: (renderedContentByRevno.get(String(entry.revno)) || {}).content || null
         };
         await dbService.saveRevision(revision);
       }
