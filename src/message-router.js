@@ -5,14 +5,17 @@
 
 const dbService = require('./db-service');
 const { computeTimeline, computeSessions, detectPasteEvents } = require('./computation');
+const {
+  parseChangelogPayload,
+  extractChanges,
+  normalizeChanges,
+  extractAuthorMap
+} = require('./changelog');
 
 /**
  * Map of message handlers
  */
-function stripJsonPrefix(s) {
-  // Google Docs anti-XSSI prefix `)]}'` (and optional whitespace/newline).
-  return String(s === null || s === undefined ? '' : s).replace(/^\)\]\}'\s*/, '');
-}
+// (Google Docs anti-XSSI `)]}'` handling + payload normalization live in ./changelog.)
 
 const messageHandlers = {
   /** Get last revision for a document */
@@ -109,11 +112,16 @@ const messageHandlers = {
   /** Process changelog from content script */
   'changelog': async (message, sender, sendResponse) => {
     try {
-      const parsedData = JSON.parse(stripJsonPrefix(message.changelog));
-      const changes = parsedData.changes || [];
+      // Robustly parse Google Docs' real `revisions/load` payload:
+      // anti-XSSI `)]}'` prefix, JSON on the last line, change list in
+      // `changelog` (array-of-tuples, `ty`) OR synthetic `changes`.
+      const parsedData = parseChangelogPayload(message.changelog);
+      const changes = normalizeChanges(extractChanges(parsedData));
       
       // Store revisions
       for (const entry of changes) {
+        const inserted = typeof entry.s === 'string' ? entry.s
+          : (entry.i && typeof entry.i.s === 'string' ? entry.i.s : '');
         const revision = {
           revno: entry.revno,
           docId: message.docId,
@@ -121,18 +129,17 @@ const messageHandlers = {
           uid: entry.uid,
           type: entry.type,
           tab: entry.nmr ? entry.nmr[1] : null,
-          character_count: entry.i?.s?.length || 0,
-          start_i: entry.i?.bi || 0
+          character_count: inserted.length || 0,
+          start_i: entry.ibi !== undefined ? entry.ibi
+            : (entry.bi !== undefined ? entry.bi
+              : (entry.i && entry.i.bi !== undefined ? entry.i.bi : 0))
         };
         await dbService.saveRevision(revision);
       }
       
       // Store author map
-      const authorMap = {};
-      if (parsedData.userMap) {
-        Object.entries(parsedData.userMap).forEach(([id, user]) => {
-          authorMap[id] = user.name;
-        });
+      const authorMap = extractAuthorMap(parsedData);
+      if (Object.keys(authorMap).length > 0) {
         await dbService.saveStats({
           docId: message.docId,
           authorMap,
@@ -140,8 +147,8 @@ const messageHandlers = {
         });
       }
       
-      // Compute and store timeline
-      const allRevisions = await dbService.getRevisions(message.docId);
+      // Compute and store timeline over ALL revisions for this doc.
+      const allRevisions = await dbService.getRevisions(message.docId, 0, Number.MAX_SAFE_INTEGER);
       const timeline = computeTimeline(allRevisions);
       await dbService.saveTimeline(timeline);
       

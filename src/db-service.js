@@ -4,7 +4,7 @@
 // ============================================================
 
 const DB_NAME = 'revo';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const REVISIONS_STORE = 'revisions';
 const SESSIONS_STORE = 'sessions';
 const PASTE_EVENTS_STORE = 'paste_events';
@@ -30,10 +30,16 @@ function openDatabase() {
     
     request.onupgradeneeded = (event) => {
       const database = event.target.result;
-      
-      // Revisions store - keyed by revision number
+      const oldVersion = event.oldVersion || 0;
+
+      // Revisions store - keyed by [docId, revno] so separate documents
+      // never overwrite each other, and re-processing a revision updates
+      // it in place. (v1 keyed by `revno` alone; recreate on upgrade.)
+      if (database.objectStoreNames.contains(REVISIONS_STORE) && oldVersion < 2) {
+        database.deleteObjectStore(REVISIONS_STORE);
+      }
       if (!database.objectStoreNames.contains(REVISIONS_STORE)) {
-        const revisionsStore = database.createObjectStore(REVISIONS_STORE, { keyPath: 'revno' });
+        const revisionsStore = database.createObjectStore(REVISIONS_STORE, { keyPath: ['docId', 'revno'] });
         revisionsStore.createIndex('docId', 'docId', { unique: false });
         revisionsStore.createIndex('timestamp', 'timestamp', { unique: false });
       }
@@ -88,36 +94,40 @@ function saveRevision(revision) {
 }
 
 /**
- * Get revisions for a document with pagination
+ * Numeric ordering key for a revision number.
+ * Google Docs uses integers; nested edits use `"revno-index"` strings.
+ */
+function revisionOrder(r) {
+  const n = parseInt(r && r.revno, 10);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** Sort revisions in document order (revno, then timestamp). */
+function compareRevisions(a, b) {
+  return (revisionOrder(a) - revisionOrder(b)) || ((a.timestamp || 0) - (b.timestamp || 0));
+}
+
+/**
+ * Get revisions for a document with pagination.
+ * Filters to `docId`, orders in document order, then paginates.
+ * (IndexedDB keys here are strings; an `IDBKeyRange.lowerBound(offset)`
+ * number range must NOT be applied to the `docId` index.)
  */
 function getRevisions(docId, offset = 0, limit = 50) {
   return new Promise((resolve, reject) => {
     const store = getTransaction(REVISIONS_STORE);
     const index = store.index('docId');
-    const range = IDBKeyRange.lowerBound(offset);
-    
-    const results = [];
-    let count = 0;
-    
-    const cursorRequest = index.openCursor(range, 'next');
-    
-    cursorRequest.onsuccess = (event) => {
-      const cursor = event.target.result;
-      if (!cursor || count >= limit + offset) {
-        resolve(results.slice(offset, offset + limit));
-        return;
-      }
-      
-      const data = cursor.value;
-      if (data.docId === docId) {
-        results.push(data);
-        count++;
-      }
-      
-      cursor.continue();
+
+    const request = index.getAll(IDBKeyRange.only(docId));
+
+    request.onsuccess = () => {
+      const rows = (request.result || [])
+        .filter((data) => data.docId === docId)
+        .sort(compareRevisions);
+      resolve(rows.slice(offset, offset + limit));
     };
-    
-    cursorRequest.onerror = () => reject(cursorRequest.error);
+
+    request.onerror = () => reject(request.error);
   });
 }
 
@@ -135,10 +145,10 @@ async function getLastRevision(docId) {
     try { store = getTransaction(REVISIONS_STORE); } catch (e) { resolve({ seq: 0, timestamp: null, content: null }); return; }
     const index = store.index('docId');
     
-    const request = index.getAll(docId);
-    
+    const request = index.getAll(IDBKeyRange.only(docId));
+
     request.onsuccess = () => {
-      const revisions = request.result;
+      const revisions = (request.result || []).filter((r) => r.docId === docId).sort(compareRevisions);
       if (revisions.length > 0) {
         const last = revisions[revisions.length - 1];
         resolve({ seq: last.revno, timestamp: last.timestamp, content: last.content });

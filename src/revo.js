@@ -172,8 +172,18 @@
     });
   };
 
-  // `revo.disable` may not exist in all contexts; provide safe fallback.
-  revo.disable = revo.disable || function () { /* no-op */ };
+  // Disable the REVO button (e.g. 403: no edit permission on this doc).
+  // Restores original revo.min.js behavior; safe no-op if markup absent.
+  revo.disable = revo.disable || function () {
+    if (typeof $ !== 'function') {return;}
+    $('#revo')
+      .addClass('jfk-button-disabled')
+      .attr('data-tooltip', 'revo is only available on docs you have permission to edit')
+      .attr('aria-label', 'revo is only available on docs you have permission to edit')
+      .attr('disabled', 'disabled')
+      .attr('aria-disabled', 'disabled')
+      .html('revo unavailable');
+  };
 
   revo.setToken = function (token) {
     if (!revo.token) {
