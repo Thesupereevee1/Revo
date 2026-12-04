@@ -66,6 +66,20 @@ describe('computeSessions', () => {
     expect(sessions[1].revisions_count).toBe(1);
   });
 
+  it('should ignore metadata ops (nm/ac/ucp) when computing sessions', () => {
+    // 0.01 only counts content ops in writing sessions.
+    // A metadata rename between two edits must NOT start/extend a session.
+    const revisions = [
+      { revno: 1, timestamp: 1000, uid: 'u1', type: 'is' },
+      { revno: 2, timestamp: 1500, uid: 'u1', type: 'nm', nmr: [1, 't.x'] },
+      { revno: 3, timestamp: 2000, uid: 'u1', type: 'is' }
+    ];
+    const sessions = computeSessions(revisions, { u1: 'Alice' });
+    expect(sessions).toHaveLength(1);
+    // Only the two content ops are counted, not the metadata rename.
+    expect(sessions[0].revisions_count).toBe(2);
+  });
+
   it('should assign user names from authorMap', () => {
     const revisions = [
       { revno: 1, timestamp: 1000, uid: 'u1' }

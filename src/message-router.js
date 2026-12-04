@@ -13,6 +13,8 @@ const {
 } = require('./changelog');
 const { reconstructRevisions, flattenForRender } = require('./render');
 const CONTENT_TYPES = ['is', 'ds', 'iss', 'dss', 'msfd'];
+// 0.01 keeps these non-rendering ops too: `nm` renames, `ac`/`ucp` tab names.
+const METADATA_TYPES = ['nm', 'ac', 'ucp'];
 
 /**
  * Map of message handlers
@@ -200,7 +202,7 @@ const messageHandlers = {
           docId: message.docId,
           timestamp: entry.timestamp,
           uid: entry.uid,
-          type: entry.type,
+          type: entry.type || entry.ty,
           tab: entry.tab !== undefined ? entry.tab : (entry.nmr ? entry.nmr[1] : null),
           character_count: inserted.length || 0,
           start_i: startIndexOf(entry),
@@ -210,6 +212,27 @@ const messageHandlers = {
           content: (renderedContentByRevno.get(String(entry.revno)) || {}).content || null
         };
         await dbService.saveRevision(revision);
+      }
+
+      // Persist non-rendering metadata ops (original stores these too).
+      let metaIndex = 0;
+      for (const entry of rawChanges) {
+        const type = entry.type || entry.ty;
+        if (!METADATA_TYPES.includes(type)) {continue;}
+        await dbService.saveRevision({
+          revno: (entry.revno !== undefined && entry.revno !== null) ? entry.revno : ('meta-' + metaIndex++),
+          docId: message.docId,
+          timestamp: entry.timestamp,
+          uid: entry.uid,
+          type,
+          tab: entry.tab !== undefined ? entry.tab : (entry.nmr ? entry.nmr[1] : null),
+          nmr: entry.nmr,
+          nmc: entry.nmc,
+          d: entry.d,
+          character_count: 0,
+          start_i: 0,
+          content: null
+        });
       }
       
       // Store author map

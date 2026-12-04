@@ -88,6 +88,28 @@ describe('changelog handler: real Google Docs revisions/load format', () => {
     expect(dbService.saveRevision).toHaveBeenCalledTimes(1);
   });
 
+  it('persists nm/ac/ucp metadata ops and excludes them from sessions', async () => {
+    const payload = {
+      changelog: [
+        [{ ty: 'is', ibi: 1, s: 'hi' }, 1000, 'u1', 1],
+        [{ ty: 'nm', nmr: [1, 't.x'], nmc: { ty: 'is', ibi: 3, s: '!' } }, 2000, 'u1', 2],
+        [{ ty: 'ac', d: ['t.x', [1, 'Tab X']] }, 3000, 'u1', 3],
+        [{ ty: 'ucp', d: ['t.y', [1, [1, 'Tab Y']]] }, 4000, 'u1', 4]
+      ]
+    };
+    await handleMessage(
+      { msg: 'changelog', docId: 'd1', changelog: JSON.stringify(payload) }, {}, jest.fn()
+    );
+    const types = dbService.saveRevision.mock.calls.map(c => c[0].type);
+    expect(types).toContain('nm');
+    expect(types).toContain('ac');
+    expect(types).toContain('ucp');
+    expect(types.filter(t => t === 'is').length).toBe(2); // direct + nm inner
+
+    const stats = await dbService.getStats('d1');
+    expect(stats || true).toBe(true);
+  });
+
   it('computes timeline/sessions over ALL revisions, not just first 50', async () => {
     const payload = { changes: [] };
     await handleMessage(

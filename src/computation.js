@@ -37,6 +37,10 @@ function computeTimeline(revisions) {
  * Groups revisions into sessions based on time gaps
  */
 function computeSessions(revisions, authorMap = {}) {
+  // Original computeWritingSessions filters to content ops; nm/ac/ucp
+  // metadata rows must not create or extend writing sessions.
+  const CONTENT = ['is', 'ds', 'iss', 'dss', 'msfd'];
+  revisions = (revisions || []).filter(r => !r.type || CONTENT.includes(r.type));
   if (!revisions || revisions.length === 0) {return [];}
   // Original computeWritingSessions: per-author sessions, 10-minute gap.
   const sessions = [];
