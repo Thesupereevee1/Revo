@@ -134,6 +134,10 @@ const messageHandlers = {
   /** Delete all revisions */
   'delete': async (message, sender, sendResponse) => {
     try {
+      if (!message || !message.docId) {
+        sendResponse({ error: 'delete: missing docId' });
+        return;
+      }
       notifyDoc(message.docId, { msg: 'clearing' });
       await dbService.deleteDocumentData(message.docId);
       notifyDoc(message.docId, { msg: 'cleared' }); // original msg:'cleared'
@@ -174,6 +178,12 @@ const messageHandlers = {
   /** Process changelog from content script */
   'changelog': async (message, sender, sendResponse) => {
     try {
+      // The compound revision key needs a real docId (null is not a valid
+      // IndexedDB key). Guard before any wipe or write.
+      if (!message || !message.docId) {
+        sendResponse({ error: 'changelog: missing docId' });
+        return;
+      }
       // Robustly parse Google Docs' real `revisions/load` payload:
       // anti-XSSI `)]}'` prefix, JSON on the last line, change list in
       // `changelog` (array-of-tuples, `ty`) OR synthetic `changes`.

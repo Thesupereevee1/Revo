@@ -142,6 +142,27 @@ describe('Message Router — Error Handling & Edge Cases', () => {
     });
   });
 
+  describe('missing docId guards', () => {
+    beforeEach(() => {
+      global.chrome = { runtime: { sendMessage: jest.fn(), getURL: jest.fn(), lastError: null } };
+    });
+
+    it('changelog: missing docId is rejected before any wipe or write', async () => {
+      // The compound revision key [docId, revno] cannot be null; a missing
+      // docId must fail fast, not reach the wipe or saveRevision.
+      await handleMessage({ msg: 'changelog', changelog: '{invalid' }, {}, sendResponseMock);
+      expect(sendResponseMock).toHaveBeenCalledWith({ error: 'changelog: missing docId' });
+      expect(dbService.deleteDocumentData).not.toHaveBeenCalled();
+      expect(dbService.saveRevision).not.toHaveBeenCalled();
+    });
+
+    it('delete: missing docId is rejected before the wipe', async () => {
+      await handleMessage({ msg: 'delete' }, {}, sendResponseMock);
+      expect(sendResponseMock).toHaveBeenCalledWith({ error: 'delete: missing docId' });
+      expect(dbService.deleteDocumentData).not.toHaveBeenCalled();
+    });
+  });
+
   describe('get-revisions handler', () => {
     it('should pass offset and limit to db service', async () => {
       dbService.getRevisions.mockResolvedValue([{ revno: 1 }]);

@@ -35,8 +35,9 @@ function openDatabase() {
       // Revisions store - keyed by [docId, revno] so separate documents
       // never overwrite each other, and re-processing a revision updates
       // it in place. v1 keyed by `revno` alone; on upgrade rebuild it and
-      // PRESERVE the existing rows (no data loss; 0.01 never wiped the
-      // DB on a schema bump).
+      // PRESERVE the existing rows (deliberate: unlike 0.01, whose v8
+      // rebuild dropped/recreated the timeline store and its data on every
+      // schema bump, this migration keeps all previously-stored rows).
       if (database.objectStoreNames.contains(REVISIONS_STORE) && oldVersion < 2) {
         const oldStore = event.target.transaction.objectStore(REVISIONS_STORE);
         // Read the legacy rows to completion BEFORE deleting the store:
@@ -210,7 +211,7 @@ function saveSession(session) {
  */
 function getSessions(docId) {
   return new Promise((resolve, reject) => {
-    const store = getTransaction(SESSIONS_STORE, 'readwrite');
+    const store = getTransaction(SESSIONS_STORE);
     const request = store.getAll();
     
     request.onsuccess = () => {
