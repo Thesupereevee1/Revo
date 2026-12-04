@@ -4,7 +4,7 @@
 // ============================================================
 
 const dbService = require('./db-service');
-const { computeTimeline, computeSessions, detectPasteEvents } = require('./computation');
+const { precomputeStats, detectPasteEvents } = require('./computation');
 const {
   parseChangelogPayload,
   extractChanges,
@@ -219,13 +219,18 @@ const messageHandlers = {
         return;
       }
 
-      // Compute and store timeline over ALL revisions for this doc.
+      // Compute and store timeline + sessions over ALL revisions for this doc.
+      // Original precomputeStats + per-doc clearing.
       const allRevisions = await dbService.getRevisions(message.docId, 0, Number.MAX_SAFE_INTEGER);
-      const timeline = computeTimeline(allRevisions);
+      const { timeline, sessions, tabNames } = precomputeStats(allRevisions, authorMap);
       await dbService.saveTimeline(timeline);
-      
-      // Compute and store sessions. Clear first so re-render doesn't duplicate.
-      const sessions = computeSessions(allRevisions, authorMap);
+
+      // persist author + tabNames (original stats); per-doc clear sessions.
+      try {
+        const existing = (typeof dbService.getStats === 'function') ? await dbService.getStats(message.docId) : null;
+        await dbService.saveStats({ ...(existing || {}), docId: message.docId, authorMap, tabNames, processedAt: Date.now() });
+      } catch (e) { /* keep */ }
+
       if (typeof dbService.clearSessions === 'function') { await dbService.clearSessions(message.docId); }
       for (const session of sessions) {
         session.docId = message.docId;

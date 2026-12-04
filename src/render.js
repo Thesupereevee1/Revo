@@ -111,20 +111,22 @@ function reconstructRevisions(entries) {
         for (let i = start; i < start + Array.from(inserted).length; i++) { if (tab[i]) { tab[i].ty = 'sug'; } }
       }
       revisions.push({ revno: op.revno, timestamp: op.timestamp, uid: op.uid, type, tab: tabKey,
-        content: renderContent(tab, { start, end: start + Math.max(0, Array.from(inserted).length - 1) }, 'ins') });
+        content: renderContent(tab, { start, end: start + Math.max(0, Array.from(inserted).length - 1) }, 'ins'),
+        character_count: tab.length, start_i: start });
     } else if (type === 'ds' || type === 'dss') {
       const si = op.si !== undefined ? op.si : 1;
       const ei = op.ei !== undefined ? op.ei : si;
       // Original renders `<del>` BEFORE deleting; highlight range in pre-delete snapshot.
       const hl = { start: Math.max(0, si - 1), end: Math.max(0, ei - 1) };
-      revisions.push({ revno: op.revno, timestamp: op.timestamp, uid: op.uid, type, tab: tabKey,
-        content: renderContent(tab, hl, 'del') });
+      const renderedBefore = renderContent(tab, hl, 'del');
       deleteRange(tab, si, ei);
+      revisions.push({ revno: op.revno, timestamp: op.timestamp, uid: op.uid, type, tab: tabKey,
+        content: renderedBefore, character_count: tab.length, start_i: Math.max(0, si - 1) });
     } else if (type === 'msfd') {
       const si = op.si !== undefined ? op.si : 1; const ei = op.ei !== undefined ? op.ei : si;
       // Original renders before marking sugd.
       revisions.push({ revno: op.revno, timestamp: op.timestamp, uid: op.uid, type, tab: tabKey,
-        content: renderContent(tab) });
+        content: renderContent(tab), character_count: tab.length, start_i: Math.max(0, si - 1) });
       for (let i = si - 1; i <= ei - 1; i++) { if (tab[i]) { tab[i].ty = 'sugd'; } }
     }
   }
