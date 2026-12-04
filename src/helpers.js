@@ -56,6 +56,23 @@ function msToTime(duration) {
   return `${h}:${m}:${s}s`;
 }
 
+/**
+ * Last value in a sorted-ascending array that is <= `upto`, or -1.
+ * (Binary search; used by the viewer to find a tab's most recent
+ * snapshot at or before the scrub position.)
+ */
+function lastValueAtMost(sortedArr, upto) {
+  if (!Array.isArray(sortedArr) || sortedArr.length === 0) {return -1;}
+  let lo = 0;
+  let hi = sortedArr.length - 1;
+  let ans = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (sortedArr[mid] <= upto) {ans = sortedArr[mid]; lo = mid + 1;} else {hi = mid - 1;}
+  }
+  return ans;
+}
+
 // Hoisted constant: intervals are shared across calls.
 const TIME_INTERVALS = [
   { name: 'year', seconds: 31536000 },
@@ -99,6 +116,7 @@ if (typeof module !== 'undefined' && module.exports) {
     getMaxOfArray,
     getMinOfArray,
     msToTime,
-    timeSince
+    timeSince,
+    lastValueAtMost
   };
 }

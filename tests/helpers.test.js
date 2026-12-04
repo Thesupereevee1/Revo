@@ -2,13 +2,14 @@
 // Tests for helper functions
 // ============================================================
 
-const { 
-  escapeHtml, 
-  formatNumber, 
-  getMaxOfArray, 
+const {
+  escapeHtml,
+  formatNumber,
+  getMaxOfArray,
   getMinOfArray,
   msToTime,
-  timeSince 
+  timeSince,
+  lastValueAtMost
 } = require('../src/helpers');
 
 describe('escapeHtml', () => {
@@ -88,6 +89,30 @@ describe('getMinOfArray', () => {
 
   it('should handle negative numbers', () => {
     expect(getMinOfArray([-5, -1, -10])).toBe(-10);
+  });
+});
+
+describe('lastValueAtMost (tab-switching lookup)', () => {
+  it('should return the largest value <= upto in a sorted array', () => {
+    expect(lastValueAtMost([2, 7, 15, 30, 49], 12)).toBe(7);
+    expect(lastValueAtMost([2, 7, 15, 30, 49], 49)).toBe(49);
+    expect(lastValueAtMost([2, 7, 15, 30, 49], 0)).toBe(-1);
+  });
+
+  it('should return the value itself when it is present', () => {
+    expect(lastValueAtMost([1, 5, 10], 5)).toBe(5);
+  });
+
+  it('should return -1 for empty or missing arrays', () => {
+    expect(lastValueAtMost([], 10)).toBe(-1);
+    expect(lastValueAtMost(undefined, 10)).toBe(-1);
+    expect(lastValueAtMost(null, 10)).toBe(-1);
+  });
+
+  it('should handle a single-element array', () => {
+    expect(lastValueAtMost([3], 3)).toBe(3);
+    expect(lastValueAtMost([3], 2)).toBe(-1);
+    expect(lastValueAtMost([3], 99)).toBe(3);
   });
 });
 

@@ -199,16 +199,46 @@ del {
 #speed_control_container {
   float: left;
   position: relative;
-  top: 61px;
+  top: 41px;
   font-size: 10px;
   left: -100px;
-  width: 0px;
+  width: 44px;
+  text-align: center;
+}
+
+.speed-label {
+  font-size: 9px;
+  color: #999;
+  margin-bottom: 2px;
+}
+
+/* Vertical speed slider with light notch ticks. */
+#speed_control {
+  width: 16px;
+  height: 130px;
+  margin: 0 auto;
+}
+
+#speed_control.ui-slider-vertical .ui-slider-range {
+  display: none;
+}
+
+#speed_control.ui-slider-vertical .ui-slider-track {
+  background-color: #fafafa;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 12px,
+    rgba(0, 0, 0, 0.08) 12px,
+    rgba(0, 0, 0, 0.08) 13px
+  );
+  border-radius: 3px;
 }
 
 #speedup {
-  right: 3px;
-  top: 11px;
-  position: relative;
+  display: block;
+  margin-top: 3px;
+  color: #474747;
 }
 
 #extract_embed_code {
@@ -320,4 +350,50 @@ a.dest {
   width: 200px;
   white-space: normal !important;
   word-wrap: break-word !important;
+}
+
+/* ---- Tab switching (multi-tab documents) ---- */
+
+#tabs {
+  padding: 8px 96px 0;
+  font-size: 12px;
+}
+
+#tabs:after {
+  content: "";
+  display: block;
+  clear: both;
+}
+
+#tabs .tab-btn {
+  float: left;
+  margin: 0 6px 4px 0;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-family: Arial, sans-serif;
+  color: #474747;
+  background: #f7f7f7;
+  border: 1px solid #d1d1d1;
+  border-radius: 3px;
+  cursor: pointer;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#tabs .tab-btn:hover {
+  background: #efefef;
+}
+
+#tabs .tab-btn.active {
+  color: #fff;
+  background: #474747;
+  border-color: #474747;
+}
+
+#tab_name {
+  float: right;
+  font-size: 11px;
+  color: #888;
 }

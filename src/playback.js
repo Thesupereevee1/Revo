@@ -16,6 +16,13 @@
   var Extracts = [];
   var PasteEvents = [];
 
+  // Tab switching: `activeTab` null = follow each revision's own tab
+  // (original behavior). A fixed tab shows the most recent snapshot of
+  // that tab at or before the scrub position. `tabIndices` maps tab
+  // name -> sorted revision indices carrying that tab.
+  var activeTab = null;
+  var tabIndices = {};
+
   var extracting = false;
   var playpause = null;
   var realtime = false;
@@ -27,6 +34,8 @@
   // ----------------------------------------------------------------
   // Populate revisions starting at given index
   // ----------------------------------------------------------------
+  var sliderReady = false;
+
   var populateRevisionsStartingAtIndex = function (index, cb) {
     chrome.runtime.sendMessage({
       msg: 'get-revisions',
@@ -39,6 +48,18 @@
       for (var i = 0; i < response.length; i++) {
         Revisions[i + index] = response[i];
       }
+
+      // The slider's max was set from the first page only. Grow it as
+      // more revisions load, otherwise playback and paste markers are
+      // trapped at the initial page boundary.
+      if (sliderReady && Revisions.length > 1) {
+        var newMax = Revisions.length - 1;
+        if (newMax > $('#revisionSlider').slider('option', 'max')) {
+          $('#revisionSlider').slider('option', 'max', newMax);
+          if (typeof addPasteMarkers === 'function') {addPasteMarkers();}
+        }
+      }
+      if (sliderReady) {refreshTabButtons();}
 
       $('#page').removeClass('loading');
       cb(index);
@@ -93,9 +114,18 @@
     var slider = $('#revisionSlider');
     var sliderOffset = slider.offset();
     var sliderWidth = slider.width();
-    var maxRevision = slider.slider('option', 'max');
+    var maxRevision = Math.max(slider.slider('option', 'max') || 0, 1);
 
-    PasteEvents.forEach(function (paste) {
+    // Only place markers for revisions loaded so far; re-running this
+    // function as the slider's max grows reveals the rest.
+    var visiblePastes = PasteEvents.filter(function (paste) {
+      var pos = paste.seq === undefined ? 0 : paste.seq;
+      return pos <= maxRevision;
+    });
+
+    if (visiblePastes.length === 0) {return;}
+
+    visiblePastes.forEach(function (paste) {
       // Use paste.seq directly as the slider position
       var position = (paste.seq / maxRevision) * sliderWidth;
       var marker = $('<div class="paste-marker" title="Possible paste: ' + paste.length + ' characters"></div>')
@@ -160,13 +190,13 @@
     });
 
     // Add paste count chip to the right of all markers
-    if (PasteEvents.length > 0) {
+    if (visiblePastes.length > 0) {
       // Find the rightmost paste marker position
-      var rightmostPosition = Math.max.apply(Math, PasteEvents.map(function (paste) {
+      var rightmostPosition = Math.max.apply(null, visiblePastes.map(function (paste) {
         return (paste.seq / maxRevision) * sliderWidth;
       }));
 
-      var chip = $('<div class="paste-chip">← ' + PasteEvents.length + ' possible paste' + (PasteEvents.length === 1 ? '' : 's') + '</div>')
+      var chip = $('<div class="paste-chip">← ' + visiblePastes.length + ' possible paste' + (visiblePastes.length === 1 ? '' : 's') + '</div>')
         .css({
           position: 'absolute',
           left: (sliderOffset.left + rightmostPosition + 15) + 'px',
@@ -306,6 +336,73 @@
   };
 
   // ----------------------------------------------------------------
+  // Tab switching (multi-tab documents)
+  // ----------------------------------------------------------------
+  // Most recent index <= `upto` whose revision carries `tab`, or -1.
+  var lastIndexOfTab = function (tab, upto) {
+    return lastValueAtMost(tabIndices[tab], upto);
+  };
+
+  // Rebuild the tab buttons from the revisions loaded so far.
+  var refreshTabButtons = function () {
+    // (Re)collect tab -> indices from the loaded revisions.
+    tabIndices = {};
+    var names = [];
+    for (var i = 0; i < Revisions.length; i++) {
+      var t = Revisions[i] && Revisions[i].tab;
+      if (t !== undefined && t !== null && t !== '') {
+        if (!tabIndices[t]) {tabIndices[t] = []; names.push(t);}
+        tabIndices[t].push(i);
+      }
+    }
+
+    $('#tabs .tab-btn').remove();
+    var $current = $('<button type="button" class="tab-btn" data-tab="">Current</button>');
+    $('#tabs').append($current);
+    names.forEach(function (t) {
+      var $b = $('<button type="button" class="tab-btn" data-tab="' + t.replace(/"/g, '&quot;') + '">' + t + '</button>');
+      $('#tabs').append($b);
+    });
+
+    if (activeTab !== null && !tabIndices[activeTab]) {activeTab = null;}
+    $('#tabs').toggle(names.length > 0);
+    markActiveTab();
+  };
+
+  // Highlight the selected tab + update the rendered-tab readout.
+  var markActiveTab = function () {
+    $('#tabs .tab-btn').each(function () {
+      $(this).toggleClass('active', ($(this).attr('data-tab') || null) === activeTab);
+    });
+
+    var $tabName = $('#tab_name');
+    if (activeTab !== null) {
+      $tabName.text('rev ' + lastIndexOfTab(activeTab, currentSliderValue()));
+      $tabName.toggle($tabName.text() !== 'rev -1');
+    } else {
+      var cur = Revisions[currentSliderValue()];
+      var name = cur && cur.tab ? String(cur.tab) : '';
+      $tabName.text(name);
+      $tabName.toggle(!!name);
+    }
+  };
+
+  var currentSliderValue = function () {
+    return $('#revisionSlider').slider('option', 'value') || 0;
+  };
+
+  // Render the scrub position; when a tab is pinned, show the most
+  // recent snapshot of that tab at or before the position.
+  var renderAt = function (i) {
+    var target = i;
+    if (activeTab !== null) {
+      var j = lastIndexOfTab(activeTab, i);
+      if (j >= 0) {target = j;}
+    }
+    setDocContent(target);
+  };
+
+  // ----------------------------------------------------------------
   // Set doc content at given revision index
   // ----------------------------------------------------------------
   var setDocContent = function (i) {
@@ -326,12 +423,7 @@
     } else {
       $('#doc').html(Revisions[i].content);
 
-      if (Revisions[i] && Revisions[i].tab) {
-        $('#tab_name').html(Revisions[i].tab);
-        $('#tabs').show();
-      } else {
-        $('#tabs').hide();
-      }
+      markActiveTab();
 
       $('#timestamp span').html(new Date(Revisions[i].timestamp).toLocaleString('en-US', {
         weekday: 'short', year: 'numeric', month: 'numeric', day: 'numeric',
@@ -397,23 +489,24 @@
     // Load revisions starting at index 0
     populateRevisionsStartingAtIndex(0, function (_index) {
       // Initialize revision slider
+      sliderReady = true;
       $('#revisionSlider').slider({
         min: 0,
         max: Revisions.length - 1,
         value: 0,
         slide: function (event, ui) {
           if (Revisions[ui.value]) {
-            setDocContent(ui.value);
+            renderAt(ui.value);
           } else {
             $('#page').addClass('loading');
             populateRevisionsStartingAtIndex(ui.value, function (index) {
-              setDocContent(index);
+              renderAt(index);
             });
           }
         },
         // programmatic value changes fire `change`, not `slide`; render on both.
         change: function (event, ui) {
-          if (Revisions[ui.value]) { setDocContent(ui.value); }
+          if (Revisions[ui.value]) { renderAt(ui.value); }
         }
       });
 
@@ -421,6 +514,9 @@
       loadPasteEvents(function () {
         addPasteMarkers();
       });
+
+      // Build the tab bar (first batch loaded before sliderReady was set).
+      refreshTabButtons();
 
       // Start playback
       $('#playpause_button').click();
@@ -448,12 +544,21 @@
       return false;
     });
 
-    // Speed control (original speed_control + speedup).
+    // Speed control (original speed_control + speedup). Vertical, with
+    // light notch ticks; the 1x readout below makes it obvious what it is.
     $('#speed_control').slider({
       min: 0.1, max: 100, step: 0.1, value: speedup_factor,
+      orientation: 'vertical',
       slide: function (event, ui) { speedup_factor = ui.value; $('#speedup').text(speedup_factor + 'x'); }
     });
     $('#speedup').text(speedup_factor + 'x');
+
+    // Tab switching: pin the viewer to one tab (or return to "Current").
+    $('#tabs').on('click', '.tab-btn', function () {
+      activeTab = $(this).attr('data-tab') || null;
+      markActiveTab();
+      renderAt(currentSliderValue());
+    });
 
     // Realtime playback (original #realtime).
     $('#realtime').on('change', function () { realtime = $(this).is(':checked'); });
@@ -511,7 +616,10 @@
     pause: pause,
     goToSliderVal: goToSliderVal,
     setDocContent: setDocContent,
-    updateExtractCount: updateExtractCount
+    updateExtractCount: updateExtractCount,
+    renderAt: renderAt,
+    refreshTabButtons: refreshTabButtons,
+    lastIndexOfTab: lastIndexOfTab
   };
 
 }(jQuery));

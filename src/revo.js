@@ -463,7 +463,10 @@
       '<img src="https://cloud.githubusercontent.com/assets/21294/4967993/00bf782e-682d-11e4-93e7-106fcf26f6a0.gif" ',
       'class="sprite sprite_web s_web_page_white_word">',
       '<span class="filename-col">',
-      '<span class="filename">' + escapeHtml(truncatedDocId) + '</span> ',
+      // Filename row shows the document title (0.01 showed the truncated
+      // doc id here — the title is what users recognize); the id stays as
+      // a tooltip.
+      '<span class="filename" title="' + escapeHtml(truncatedDocId) + '">' + escapeHtml(revo.getDocTitle()) + '</span> ',
       '<span class="size">- <span id="so_far">0</span>/<span id="out_of">0</span> revs</span>',
       '</div>',
       '<div class="dest-col">',
