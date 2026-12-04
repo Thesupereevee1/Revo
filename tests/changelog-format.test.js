@@ -88,6 +88,36 @@ describe('changelog handler: real Google Docs revisions/load format', () => {
     expect(dbService.saveRevision).toHaveBeenCalledTimes(1);
   });
 
+  it('flattens mlti table ops into `is`/`iss` rows so paste detection sees cell text', async () => {
+    const payload = {
+      changelog: [
+        [{
+          ty: 'mlti',
+          mts: [
+            { ty: 'is', ibi: 1, s: 'A'.repeat(120) },
+            { ty: 'is', ibi: 5, s: 'B'.repeat(120) }
+          ]
+        }, 1000, 'u1', 5]
+      ]
+    };
+    await handleMessage(
+      { msg: 'changelog', docId: 'd1', changelog: JSON.stringify(payload) }, {}, jest.fn()
+    );
+    const saved = dbService.saveRevision.mock.calls.map(c => c[0]);
+    expect(saved.length).toBe(2);
+    expect(saved[0].revno).toBe('5-0');
+    expect(saved[1].revno).toBe('5-1');
+    expect(saved[0].type).toBe('is');
+    expect(saved[0].s).toBe('A'.repeat(120));
+    // The flattened cell text reaches paste detection as one event at
+    // revision 5 (top-level revno), not two sub-100-char misses.
+    const { detectPasteEvents } = require('../src/computation');
+    const pastes = detectPasteEvents(saved);
+    expect(pastes).toHaveLength(1);
+    expect(pastes[0].seq).toBe(5);
+    expect(pastes[0].length).toBe(240);
+  });
+
   it('persists nm/ac/ucp metadata ops and excludes them from sessions', async () => {
     const payload = {
       changelog: [

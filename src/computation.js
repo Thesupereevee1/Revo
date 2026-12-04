@@ -75,75 +75,134 @@ function computeSessions(revisions, authorMap = {}) {
 }
 
 /**
- * Detect potential paste events from revision patterns
- * Large insertions without corresponding edits may indicate pasting
+ * Detect potential paste events from revision patterns.
+ *
+ * Large insertions without corresponding edits may indicate pasting.
+ *
+ * Improvements over the original 0.01 detection (which flagged a single
+ * `is`/`iss` op with s.length > 100 and tracked cut-paste text across the
+ * whole document history):
+ *  - One event per *revision*: ops sharing a top-level revno (split
+ *    inserts, flattened mlti table-cell rows "5-0"/"5-1" of revision 5)
+ *    are aggregated, so a paste stored as several small chunks still
+ *    produces a single marker.
+ *  - `seq` is the revision's position (top-level revno, or array index
+ *    when absent) — the playback slider positions paste markers by `seq`,
+ *    so markers used to cluster at the left when `seq` was a paste
+ *    counter.
+ *  - The cut-paste exclusion is bounded to the most recent deletions
+ *    (ring buffer), so an old deletion sharing a snippet with a new paste
+ *    no longer suppresses it.
+ *  - Fallback for text-less rows: character_count delta > 500 (0.01
+ *    back-compat with rendered-only rows).
  */
+const PASTE_MIN_LENGTH = 100; // original 0.01 threshold
+const PASTE_FALLBACK_DELTA = 500;
+const CUT_WINDOW = 300; // recent deletions kept for cut-paste exclusion
+const CUT_CHAR_CAP = 150000; // total deleted chars retained
+
+/** Extract inserted text from a revision op (`s` flat or `i.s` nested). */
+function insertedTextOf(op) {
+  if (typeof op.s === 'string') {return op.s;}
+  if (op.i && typeof op.i.s === 'string') {return op.i.s;}
+  return null;
+}
+
+/** 0-based insert index from `ibi`/`bi`/`i.bi` (1-based on the wire). */
+function insertIndexOf(op) {
+  const ibi = op.ibi !== undefined ? op.ibi
+    : (op.bi !== undefined ? op.bi
+      : (op.i && op.i.bi !== undefined ? op.i.bi : 1));
+  return Math.max(0, (ibi || 1) - 1);
+}
+
 function detectPasteEvents(revisions) {
-  // Original paste detection. PRIMARY (original 0.01): insertion text
-  // s.length > 100 for 'is'/'iss', no cut-paste exclusion, plus
-  // insertIndex/text. FALLBACK for revisions without inserted text:
-  // character_count delta > 500 + 'is' (back-compat with rendered-only rows).
-  if (!revisions || revisions.length < 2) {return [];}
+  if (!revisions || revisions.length === 0) {return [];}
   const pastes = [];
-  let seq = 0;
-  const cutPasted = []; // original 'u' cut-paste exclusion tracking
+  const cutPasted = []; // recent deleted texts (ring buffer)
+  let cutChars = 0;
 
-  for (let i = 0; i < revisions.length; i++) {
-    const curr = revisions[i];
-    const prev = revisions[i - 1];
-    const type = curr.type || curr.ty;
-
-    // track cut/deleted text for original cut-paste exclusion
-    if (type === 'ds' || type === 'dss') {
-      const del = typeof curr.deleted_text === 'string' ? curr.deleted_text : '';
-      if (del.length > 100) { cutPasted.push(del); }
+  const rememberDeletion = (text) => {
+    if (!text || text.length <= PASTE_MIN_LENGTH) {return;}
+    cutPasted.push(text);
+    cutChars += text.length;
+    while ((cutPasted.length > CUT_WINDOW || cutChars > CUT_CHAR_CAP) && cutPasted.length > 0) {
+      cutChars -= cutPasted.shift().length;
     }
+  };
 
-    const inserted = typeof curr.s === 'string' ? curr.s
-      : (curr.i && typeof curr.i.s === 'string' ? curr.i.s : null);
-    const ibi = curr.ibi !== undefined ? curr.ibi
-      : (curr.bi !== undefined ? curr.bi
-        : (curr.i && curr.i.bi !== undefined ? curr.i.bi : 1));
+  const isExcluded = (text) => cutPasted.some(cut => cut.indexOf(text) !== -1 || text.indexOf(cut) !== -1);
 
-    const hasText = inserted !== null;
-    const insertedLen = hasText ? inserted.length : null;
+  let i = 0;
+  while (i < revisions.length) {
+    const curr = revisions[i];
+    const revKey = curr.revno !== undefined && curr.revno !== null ? String(curr.revno) : null;
+    // Rows of one revision: mlti children share a top-level revno
+    // ("5-0", "5-1" are the flattened cells of revision 5).
+    const topKey = revKey !== null ? revKey.split('-')[0] : null;
+    // Cut-paste exclusion: track deleted text from this revision.
+    const delType = curr.type || curr.ty;
+    rememberDeletion(delType === 'ds' || delType === 'dss'
+      ? (typeof curr.deleted_text === 'string' ? curr.deleted_text : '')
+      : '');
 
-    // original: type==='is' || type==='iss', s.length > 100
-    if ((type === 'is' || type === 'iss') && hasText && insertedLen > 100) {
-      let excluded = false;
-      for (const cut of cutPasted) {
-        if (cut.indexOf(inserted) !== -1 || inserted.indexOf(cut) !== -1) { excluded = true; break; }
+    // Aggregate inserted text across all rows of this revision (split
+    // inserts / table cells sharing a revno).
+    let inserted = '';
+    let sawInsert = false;
+    let rowI = i;
+    {
+      let row = curr;
+      for (;;) {
+        const t = row.type || row.ty;
+        if (t === 'is' || t === 'iss') {
+          const txt = insertedTextOf(row);
+          if (txt !== null) {
+            inserted += txt;
+            sawInsert = true;
+          }
+        }
+        if (rowI + 1 >= revisions.length) {break;}
+        const nextKey = revisions[rowI + 1].revno !== undefined && revisions[rowI + 1].revno !== null
+          ? String(revisions[rowI + 1].revno) : null;
+        if (topKey !== null && nextKey !== null && nextKey.split('-')[0] === topKey) {rowI++; row = revisions[rowI];} else {break;}
       }
-      if (!excluded) {
-        pastes.push({
-          seq: seq,
-          revno: curr.revno,
-          docId: curr.docId,
-          timestamp: curr.timestamp,
-          length: insertedLen,
-          insertIndex: Math.max(0, (ibi || 1) - 1),
-          text: inserted,
-          suggested: type === 'iss',
-          uid: curr.uid
-        });
-      }
-      seq++;
-    } else if (!hasText && prev && type === 'is') {
+    }
+    const prev = rowI > 0 ? revisions[rowI - 1] : null;
+    // Marker position: the revision's top-level revno (dense position in
+    // the playback revision array), falling back to the array index.
+    const seqNum = topKey !== null ? parseInt(topKey, 10) : NaN;
+    const seq = Number.isFinite(seqNum) ? seqNum : i;
+
+    if (sawInsert && inserted.length > PASTE_MIN_LENGTH && !isExcluded(inserted)) {
+      pastes.push({
+        seq,
+        revno: curr.revno,
+        docId: curr.docId,
+        timestamp: curr.timestamp,
+        length: inserted.length,
+        insertIndex: insertIndexOf(curr),
+        text: inserted,
+        suggested: delType === 'iss',
+        uid: curr.uid
+      });
+    } else if (!sawInsert && prev && delType === 'is') {
       // fallback for rendered-only revisions without inserted text
       const charDelta = (curr.character_count || 0) - (prev.character_count || 0);
-      if (charDelta > 500) {
+      if (charDelta > PASTE_FALLBACK_DELTA) {
         pastes.push({
-          seq: curr.revno !== undefined ? curr.revno : seq,
+          seq,
           revno: curr.revno,
           docId: curr.docId,
           timestamp: curr.timestamp,
           length: charDelta,
-          insertIndex: Math.max(0, (ibi || 1) - 1),
+          insertIndex: insertIndexOf(curr),
           uid: curr.uid
         });
-        seq++;
       }
     }
+
+    i = rowI + 1;
   }
   return pastes;
 }

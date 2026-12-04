@@ -116,15 +116,73 @@ describe('detectPasteEvents', () => {
       { revno: 1, timestamp: 1000, character_count: 100, type: 'is' },
       { revno: 2, timestamp: 2000, character_count: 150, type: 'is' } // +50 chars
     ];
-    
+
     const pastes = detectPasteEvents(revisions);
-    
+
     expect(pastes).toHaveLength(0);
   });
 
   it('should handle empty input', () => {
     expect(detectPasteEvents(null)).toEqual([]);
     expect(detectPasteEvents([])).toEqual([]);
+  });
+
+  it('should use the revision position (revno) as seq, not a paste counter', () => {
+    const revisions = [
+      { revno: 1, timestamp: 1000, type: 'is', s: 'a'.repeat(300) },
+      { revno: 2, timestamp: 2000, type: 'is', s: 'b'.repeat(50) },
+      { revno: 3, timestamp: 3000, type: 'is', s: 'c'.repeat(300) }
+    ];
+    const pastes = detectPasteEvents(revisions);
+    expect(pastes).toHaveLength(2);
+    expect(pastes[0].seq).toBe(1);
+    expect(pastes[1].seq).toBe(3);
+    expect(pastes[0].length).toBe(300);
+    expect(pastes[1].length).toBe(300);
+  });
+
+  it('should aggregate split inserts sharing a revno into one event', () => {
+    const revisions = [
+      { revno: 5, timestamp: 1000, type: 'is', s: 'x'.repeat(60) },
+      { revno: 5, timestamp: 1000, type: 'is', s: 'y'.repeat(60) }
+    ];
+    const pastes = detectPasteEvents(revisions);
+    expect(pastes).toHaveLength(1);
+    expect(pastes[0].length).toBe(120);
+    expect(pastes[0].seq).toBe(5);
+  });
+
+  it('should aggregate flattened mlti rows (hyphenated revno) into one event', () => {
+    const revisions = [
+      { revno: '5-0', timestamp: 1000, type: 'is', s: 'cell-a|'.repeat(20) },
+      { revno: '5-1', timestamp: 1000, type: 'is', s: 'cell-b|'.repeat(20) }
+    ];
+    const pastes = detectPasteEvents(revisions);
+    expect(pastes).toHaveLength(1);
+    expect(pastes[0].length).toBe(280);
+    expect(pastes[0].seq).toBe(5); // top-level revision number
+  });
+
+  it('should still exclude a recent cut-and-paste', () => {
+    const del = 'D'.repeat(150);
+    const revisions = [
+      { revno: 1, timestamp: 1000, type: 'ds', deleted_text: del },
+      { revno: 2, timestamp: 2000, type: 'is', s: del }
+    ];
+    expect(detectPasteEvents(revisions)).toHaveLength(0);
+  });
+
+  it('should not exclude pastes older than the bounded deletion window', () => {
+    // One deletion larger than the retained character cap evicts itself
+    // from the exclusion ring, so re-pasting the same text is flagged.
+    const big = 'B'.repeat(160000);
+    const revisions = [
+      { revno: 1, timestamp: 1000, type: 'ds', deleted_text: big },
+      { revno: 2, timestamp: 2000, type: 'is', s: big }
+    ];
+    const pastes = detectPasteEvents(revisions);
+    expect(pastes).toHaveLength(1);
+    expect(pastes[0].length).toBe(160000);
   });
 });
 
