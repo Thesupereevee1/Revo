@@ -17,7 +17,7 @@
       "css": ["css/progress.css"]
     }
   ],
-  "permissions": ["identity", "identity.email", "storage"],
+  "permissions": ["identity", "identity.email", "storage", "tabs"],
   "host_permissions": ["*://docs.google.com/*"],
   "background": {
     "service_worker": "src/background.js"
