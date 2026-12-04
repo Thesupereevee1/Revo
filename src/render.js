@@ -119,9 +119,12 @@ function reconstructRevisions(entries) {
       // Original renders `<del>` BEFORE deleting; highlight range in pre-delete snapshot.
       const hl = { start: Math.max(0, si - 1), end: Math.max(0, ei - 1) };
       const renderedBefore = renderContent(tab, hl, 'del');
+      // capture deleted text for original cut-paste exclusion
+      const delStart = Math.max(0, si - 1); const delEnd = Math.max(0, ei - 1);
+      const deletedText = tab.slice(delStart, delEnd + 1).map(c => (c && c.s) || '').join('');
       deleteRange(tab, si, ei);
       revisions.push({ revno: op.revno, timestamp: op.timestamp, uid: op.uid, type, tab: tabKey,
-        content: renderedBefore, character_count: tab.length, start_i: Math.max(0, si - 1) });
+        content: renderedBefore, character_count: tab.length, start_i: Math.max(0, si - 1), deleted_text: deletedText });
     } else if (type === 'msfd') {
       const si = op.si !== undefined ? op.si : 1; const ei = op.ei !== undefined ? op.ei : si;
       // Original renders before marking sugd.

@@ -75,29 +75,72 @@ function computeSessions(revisions, authorMap = {}) {
  * Large insertions without corresponding edits may indicate pasting
  */
 function detectPasteEvents(revisions) {
+  // Original paste detection. PRIMARY (original 0.01): insertion text
+  // s.length > 100 for 'is'/'iss', no cut-paste exclusion, plus
+  // insertIndex/text. FALLBACK for revisions without inserted text:
+  // character_count delta > 500 + 'is' (back-compat with rendered-only rows).
   if (!revisions || revisions.length < 2) {return [];}
-  
   const pastes = [];
-  
-  for (let i = 1; i < revisions.length; i++) {
-    const prev = revisions[i - 1];
+  let seq = 0;
+  const cutPasted = []; // original 'u' cut-paste exclusion tracking
+
+  for (let i = 0; i < revisions.length; i++) {
     const curr = revisions[i];
-    
-    // Look for large character insertions
-    const charDelta = (curr.character_count || 0) - (prev.character_count || 0);
-    
-    // Heuristic: insertion > 500 chars with no intervening edit might be paste
-    if (charDelta > 500 && curr.type === 'is') {
-      pastes.push({
-        seq: curr.revno,
-        docId: curr.docId,
-        timestamp: curr.timestamp,
-        length: charDelta,
-        uid: curr.uid
-      });
+    const prev = revisions[i - 1];
+    const type = curr.type || curr.ty;
+
+    // track cut/deleted text for original cut-paste exclusion
+    if (type === 'ds' || type === 'dss') {
+      const del = typeof curr.deleted_text === 'string' ? curr.deleted_text : '';
+      if (del.length > 100) { cutPasted.push(del); }
+    }
+
+    const inserted = typeof curr.s === 'string' ? curr.s
+      : (curr.i && typeof curr.i.s === 'string' ? curr.i.s : null);
+    const ibi = curr.ibi !== undefined ? curr.ibi
+      : (curr.bi !== undefined ? curr.bi
+        : (curr.i && curr.i.bi !== undefined ? curr.i.bi : 1));
+
+    const hasText = inserted !== null;
+    const insertedLen = hasText ? inserted.length : null;
+
+    // original: type==='is' || type==='iss', s.length > 100
+    if ((type === 'is' || type === 'iss') && hasText && insertedLen > 100) {
+      let excluded = false;
+      for (const cut of cutPasted) {
+        if (cut.indexOf(inserted) !== -1 || inserted.indexOf(cut) !== -1) { excluded = true; break; }
+      }
+      if (!excluded) {
+        pastes.push({
+          seq: seq,
+          revno: curr.revno,
+          docId: curr.docId,
+          timestamp: curr.timestamp,
+          length: insertedLen,
+          insertIndex: Math.max(0, (ibi || 1) - 1),
+          text: inserted,
+          suggested: type === 'iss',
+          uid: curr.uid
+        });
+      }
+      seq++;
+    } else if (!hasText && prev && type === 'is') {
+      // fallback for rendered-only revisions without inserted text
+      const charDelta = (curr.character_count || 0) - (prev.character_count || 0);
+      if (charDelta > 500) {
+        pastes.push({
+          seq: curr.revno !== undefined ? curr.revno : seq,
+          revno: curr.revno,
+          docId: curr.docId,
+          timestamp: curr.timestamp,
+          length: charDelta,
+          insertIndex: Math.max(0, (ibi || 1) - 1),
+          uid: curr.uid
+        });
+        seq++;
+      }
     }
   }
-  
   return pastes;
 }
 

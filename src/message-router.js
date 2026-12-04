@@ -196,6 +196,8 @@ const messageHandlers = {
           tab: entry.tab !== undefined ? entry.tab : (entry.nmr ? entry.nmr[1] : null),
           character_count: inserted.length || 0,
           start_i: startIndexOf(entry),
+          s: inserted,
+          deleted_text: (renderedContentByRevno.get(String(entry.revno)) || {}).deleted_text,
           document_length: (renderedContentByRevno.get(String(entry.revno)) || {}).character_count,
           content: (renderedContentByRevno.get(String(entry.revno)) || {}).content || null
         };
