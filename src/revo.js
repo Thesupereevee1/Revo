@@ -28,6 +28,7 @@
   revo.email = null;
   revo.revisionCount = null;
   revo.firstMark = [];
+  revo.revisionReady = Promise.resolve();
 
   // ----------------------------------------------------------------
   // Helpers
@@ -51,8 +52,16 @@
   // Public API
   // ----------------------------------------------------------------
   revo.getDocId = function () {
-    var match = /\/document\/d\/([^/]+)/g.exec(location.pathname);
-    return match ? match[1] : null;
+    var match = /\/document\/(?:u\/\d+\/)?d\/([^/]+)/.exec(location.pathname);
+    if (match) {return match[1];}
+    // Fallback for URLs that omit /d/ in the pathname (e.g. embedded views).
+    var meta = document.querySelector && document.querySelector("meta[itemprop='url']");
+    var href = meta ? meta.getAttribute('content') : '';
+    if (href) {
+      match = /\/document\/(?:u\/\d+\/)?d\/([^/]+)/.exec(href);
+      if (match) {return match[1];}
+    }
+    return null;
   };
 
   revo.getDocTitle = function () {
@@ -129,10 +138,13 @@
   };
 
   // Load changelog for current doc and forward to background script for processing.
-  revo.getChangelog = revo.getChangelog || function () {
+  revo.getChangelog = revo.getChangelog || async function () {
     if (typeof $ !== 'function' || typeof $.ajax !== 'function') {
       return;
     }
+    // Wait for revisions/tiles so `end` uses the real revision count
+    // instead of 0 (original code had a race here).
+    try { await revo.revisionReady; } catch (e) { /* proceed with fallback */ }
     var docId = revo.getDocId();
     if (!docId || !revo.token) {
       return;
@@ -183,7 +195,9 @@
   revo.setToken = function (token) {
     if (!revo.token) {
       revo.token = token;
-      revo.getRevisionCount();
+      // Serialize getChangelog after the tiles request: the changelog
+      // `end` parameter depends on the revision count fetched here.
+      revo.revisionReady = Promise.resolve(revo.getRevisionCount());
     }
   };
 
@@ -314,9 +328,15 @@
     revoBtn.before('<div id="revo-message" style="display:none;"><span>Processing changelog...</span> ' +
       '<img src="https://cloud.githubusercontent.com/assets/21294/4968082/0933ba06-6832-11e4-9039-f5877fca316b.gif"/></div>');
 
-    // Button click handler
-    revoBtn.on('click', function () {
+    // Button click handler. Delegated (original .live) so it survives Google
+    // Docs re-rendering the titlebar button.
+    $(document).on('click', '#revo', function () {
       if ($(this).attr('disabled') === 'disabled') {return false;}
+
+      // A stale progress overlay is position:fixed full-screen and swallows
+      // clicks; never let it block the Revo button again.
+      $('#modal-overlay').hide();
+      $('#progress').hide();
 
       // Original sends check-entitlement on click (always-grant build still routes it).
       revo.safeSendMessage({ msg: 'check-entitlement', userEmail: revo.email || '' });
@@ -595,6 +615,10 @@
         break;
       case 'cleared':
         $('#revo-message').hide().find('span').text('Processing changelog...');
+        // Progress overlay is position:fixed full-screen; leaving it visible
+        // swallows every subsequent #revo click. Hide it when work completes.
+        $('#progress').hide();
+        $('#modal-overlay').hide();
         break;
       case 'clearing':
         $('#revo-message').show().find('span').text('Clearing existing revisions...');

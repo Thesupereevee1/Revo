@@ -3,7 +3,7 @@
   "manifest_version": 3,
   "name": "REVO",
   "description": "Watch and replay the writing process in Google Docs",
-  "version": "0.0.9",
+  "version": "0.0.3",
   "content_scripts": [
     {
       "matches": ["*://docs.google.com/document/*/edit*"],
@@ -20,7 +20,7 @@
   "permissions": ["identity", "identity.email", "storage", "tabs"],
   "host_permissions": ["*://docs.google.com/*"],
   "background": {
-    "service_worker": "src/background.js"
+    "service_worker": "dist/background.js"
   },
   "web_accessible_resources": [
     {
