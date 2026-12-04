@@ -410,6 +410,10 @@
               setDocContent(index);
             });
           }
+        },
+        // programmatic value changes fire `change`, not `slide`; render on both.
+        change: function (event, ui) {
+          if (Revisions[ui.value]) { setDocContent(ui.value); }
         }
       });
 
@@ -421,6 +425,38 @@
       // Start playback
       $('#playpause_button').click();
     });
+
+    // Play / pause (original). Toggle .playing; guard on kill.
+    $('#playpause_button').on('click', function () {
+      if ($('#progress').hasClass('killed')) {return false;}
+      if (playpause) { pause(); $(this).removeClass('playing'); $(this).attr('data-playing', 'false'); }
+      else { play(); $(this).addClass('playing'); $(this).attr('data-playing', 'true'); }
+      return false;
+    });
+
+    // Single-step buttons (original leftstep/rightstep incl. extraction pop).
+    $('#leftstep').on('click', function () {
+      if (playpause) { return false; }
+      var v = $('#revisionSlider').slider('option', 'value');
+      goToSliderVal(Math.max(0, v - 1));
+      return false;
+    });
+    $('#rightstep').on('click', function () {
+      if (playpause) { return false; }
+      var v = $('#revisionSlider').slider('option', 'value');
+      goToSliderVal(Math.min($('#revisionSlider').slider('option', 'max'), v + 1));
+      return false;
+    });
+
+    // Speed control (original speed_control + speedup).
+    $('#speed_control').slider({
+      min: 0.1, max: 100, step: 0.1, value: speedup_factor,
+      slide: function (event, ui) { speedup_factor = ui.value; $('#speedup').text(speedup_factor + 'x'); }
+    });
+    $('#speedup').text(speedup_factor + 'x');
+
+    // Realtime playback (original #realtime).
+    $('#realtime').on('change', function () { realtime = $(this).is(':checked'); });
 
     // Keyboard shortcuts
     $('body').on('keydown', function (event) {

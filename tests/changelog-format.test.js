@@ -77,7 +77,7 @@ describe('changelog handler: real Google Docs revisions/load format', () => {
     );
     const rev = dbService.saveRevision.mock.calls[0][0];
     expect(rev.character_count).toBe(1);
-    expect(rev.start_i).toBe(7);
+    expect(rev.start_i).toBe(6); // 0-based ibi-1 (original)
   });
 
   it('still accepts the synthetic `{ changes: [...] }` shape', async () => {

@@ -52,14 +52,37 @@ function deleteRange(tab, si, ei) {
   tab.splice(start, count);
 }
 
-function renderContent(tab) {
-  let body = '';
-  for (const cell of tab) {
-    if (!cell) {continue;}
-    if (cell.s === '\n') {body += '</p><p>';}
-    else {body += escapeHtml(cell.s);}
+function renderCell(cell) {
+  const raw = escapeHtml(cell.s);
+  if (cell.ty === 'sug') {
+    // suggested insertion (original inline style)
+    return `<span style='color: #156226; border-top: 1px solid #156226; border-bottom: 1px solid #156226;'>${raw}</span>`;
   }
-  return `<div class='content'><p>${body}</p></div>`.replace(/<p><\/p>/g, '<p>&nbsp;</p>');
+  if (cell.ty === 'sugd') {
+    // suggested deletion (original inline style)
+    return `<span style='color:#156226; border-top: 1px solid #156226; border-bottom: 1px solid #156226; text-decoration:line-through;'><span style='color: black;'>${raw}</span></span>`;
+  }
+  return raw;
+}
+
+function renderContent(tab, highlight, kind) {
+  let body = '';
+  const n = tab.length;
+  const start = highlight ? highlight.start : -1;
+  const end = highlight ? highlight.end : -1;
+  for (let i = 0; i < n; i++) {
+    const cell = tab[i];
+    if (!cell) {continue;}
+    if (highlight && i === start) {body += kind === 'del' ? '<del>' : '<ins>';}
+    if (cell.s === '\n') {body += '</p><p>';}
+    else {body += renderCell(cell);}
+    if (highlight && i === end) {body += kind === 'del' ? '</del>' : '</ins>';}
+  }
+  const content = `<div class='content'><p>${body}</p></div>`.replace(/<p><\/p>/g, '<p>&nbsp;</p>');
+  // Original always wraps a `.progress` minimap + `.window` around `.content`
+  // so playback `setDocContentFromWindow`/`.progress .window` work.
+  const progress = `<div class='progress'><p>${body}</p><div class='window'><p>${body}</p></div></p></div>`;
+  return progress + content;
 }
 
 /**
@@ -81,14 +104,29 @@ function reconstructRevisions(entries) {
     const inserted = typeof op.s === 'string' ? op.s : (op.i && typeof op.i.s === 'string' ? op.i.s : '');
     const ibi = op.ibi !== undefined ? op.ibi : (op.bi !== undefined ? op.bi : (op.i && op.i.bi !== undefined ? op.i.bi : 1));
 
-    if (type === 'is' || type === 'iss') {insertString(tab, ibi, inserted);}
-    else if (type === 'ds' || type === 'dss') {deleteRange(tab, op.si !== undefined ? op.si : 1, op.ei !== undefined ? op.ei : (op.si !== undefined ? op.si : 1));}
-    else if (type === 'msfd') {
+    if (type === 'is' || type === 'iss') {
+      const start = Math.max(0, (ibi || 1) - 1);
+      insertString(tab, ibi, inserted);
+      if (type === 'iss') {
+        for (let i = start; i < start + Array.from(inserted).length; i++) { if (tab[i]) { tab[i].ty = 'sug'; } }
+      }
+      revisions.push({ revno: op.revno, timestamp: op.timestamp, uid: op.uid, type, tab: tabKey,
+        content: renderContent(tab, { start, end: start + Math.max(0, Array.from(inserted).length - 1) }, 'ins') });
+    } else if (type === 'ds' || type === 'dss') {
+      const si = op.si !== undefined ? op.si : 1;
+      const ei = op.ei !== undefined ? op.ei : si;
+      // Original renders `<del>` BEFORE deleting; highlight range in pre-delete snapshot.
+      const hl = { start: Math.max(0, si - 1), end: Math.max(0, ei - 1) };
+      revisions.push({ revno: op.revno, timestamp: op.timestamp, uid: op.uid, type, tab: tabKey,
+        content: renderContent(tab, hl, 'del') });
+      deleteRange(tab, si, ei);
+    } else if (type === 'msfd') {
       const si = op.si !== undefined ? op.si : 1; const ei = op.ei !== undefined ? op.ei : si;
-      for (let i = si - 1; i <= ei - 1; i++) {if (tab[i]) {tab[i].ty = 'sugd';}}
+      // Original renders before marking sugd.
+      revisions.push({ revno: op.revno, timestamp: op.timestamp, uid: op.uid, type, tab: tabKey,
+        content: renderContent(tab) });
+      for (let i = si - 1; i <= ei - 1; i++) { if (tab[i]) { tab[i].ty = 'sugd'; } }
     }
-
-    revisions.push({ revno: op.revno, timestamp: op.timestamp, uid: op.uid, type, tab: tabKey, content: renderContent(tab) });
   }
   return revisions;
 }

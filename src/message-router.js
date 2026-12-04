@@ -18,6 +18,42 @@ const { reconstructRevisions } = require('./render');
  */
 // (Google Docs anti-XSSI `)]}'` handling + payload normalization live in ./changelog.)
 
+// ---- Broadcast helpers (original chrome.tabs.query + tabs.sendMessage) ----
+// Background->content messages must target the doc's tab; chrome.runtime
+// .sendMessage from a service worker does NOT reach content scripts.
+function docUrlPattern(docId) { return '*://docs.google.com/*' + docId + '*'; }
+
+function notifyDoc(docId, payload) {
+  const message = { docId, ...payload };
+  // runtime fallback for extension pages/tests
+  try { chrome.runtime.sendMessage(message); } catch (e) { /* no listener */ }
+  try {
+    if (chrome.tabs && typeof chrome.tabs.query === 'function') {
+      chrome.tabs.query({ url: docUrlPattern(docId) }, (tabs) => {
+        (tabs || []).forEach(tab => {
+          if (tab && tab.id !== undefined) {
+            try { chrome.tabs.sendMessage(tab.id, message); } catch (e) { /* no content listener */ }
+          }
+        });
+      });
+    }
+  } catch (e) { /* tabs unavailable */ }
+}
+
+function shouldKill(docId) {
+  self.revoKills = self.revoKills || {};
+  return !!self.revoKills[docId] && (delete self.revoKills[docId], true);
+}
+
+// 0-based start index (original ibi-1 / si-1).
+function startIndexOf(entry) {
+  const t = entry.type || entry.ty;
+  if (t === 'ds' || t === 'dss') { return Math.max(0, (entry.si !== undefined ? entry.si : 1) - 1); }
+  const ibi = entry.ibi !== undefined ? entry.ibi : (entry.bi !== undefined ? entry.bi : (entry.i && entry.i.bi !== undefined ? entry.i.bi : undefined));
+  if (t === 'is' || t === 'iss') { return ibi !== undefined ? Math.max(0, ibi - 1) : 0; }
+  return ibi !== undefined ? Math.max(0, ibi - 1) : 0;
+}
+
 const messageHandlers = {
   /** Get last revision for a document */
   'get-last-revision': async (message, sender, sendResponse) => {
@@ -91,9 +127,12 @@ const messageHandlers = {
   /** Delete all revisions */
   'delete': async (message, sender, sendResponse) => {
     try {
+      notifyDoc(message.docId, { msg: 'clearing' });
       await dbService.deleteDocumentData(message.docId);
+      notifyDoc(message.docId, { msg: 'cleared' }); // original msg:'cleared'
       sendResponse({ success: true });
     } catch (error) {
+      notifyDoc(message.docId, { msg: 'cleared' });
       sendResponse({ error: error.message });
     }
   },
@@ -125,20 +164,19 @@ const messageHandlers = {
       );
 
       // Store revisions
+      let autoRevno = 0;
       for (const entry of changes) {
         const inserted = typeof entry.s === 'string' ? entry.s
           : (entry.i && typeof entry.i.s === 'string' ? entry.i.s : '');
         const revision = {
-          revno: entry.revno,
+          revno: (entry.revno !== undefined && entry.revno !== null) ? entry.revno : (autoRevno++),
           docId: message.docId,
           timestamp: entry.timestamp,
           uid: entry.uid,
           type: entry.type,
-          tab: entry.nmr ? entry.nmr[1] : null,
+          tab: entry.tab !== undefined ? entry.tab : (entry.nmr ? entry.nmr[1] : null),
           character_count: inserted.length || 0,
-          start_i: entry.ibi !== undefined ? entry.ibi
-            : (entry.bi !== undefined ? entry.bi
-              : (entry.i && entry.i.bi !== undefined ? entry.i.bi : 0)),
+          start_i: startIndexOf(entry),
           content: renderedContentByRevno.get(String(entry.revno)) || null
         };
         await dbService.saveRevision(revision);
@@ -154,41 +192,55 @@ const messageHandlers = {
         });
       }
       
+      // Kill/abort parity (original shouldKill + msg:'clearing').
+      notifyDoc(message.docId, { msg: 'clearing' });
+      if (shouldKill(message.docId)) {
+        notifyDoc(message.docId, { msg: 'cleared' });
+        sendResponse({ success: true, killed: true, revisionsCount: 0 });
+        return;
+      }
+
       // Compute and store timeline over ALL revisions for this doc.
       const allRevisions = await dbService.getRevisions(message.docId, 0, Number.MAX_SAFE_INTEGER);
       const timeline = computeTimeline(allRevisions);
       await dbService.saveTimeline(timeline);
       
-      // Compute and store sessions
+      // Compute and store sessions. Clear first so re-render doesn't duplicate.
       const sessions = computeSessions(allRevisions, authorMap);
+      if (typeof dbService.clearSessions === 'function') { await dbService.clearSessions(message.docId); }
       for (const session of sessions) {
         session.docId = message.docId;
         await dbService.saveSession(session);
       }
       
-      // Detect paste events
+      // Detect paste events. Always call (empty list clears stale pastes
+      // for this doc; per-doc clear, no global wipe).
       const pastes = detectPasteEvents(allRevisions);
-      if (pastes.length > 0) {
-        await dbService.savePasteEvents(pastes.map(p => ({ ...p, docId: message.docId })));
-      }
+      await dbService.savePasteEvents(pastes.map(p => ({ ...p, docId: message.docId })));
       
+      // Original sends `clearing` before clearing, `progress` per revision,
+      // and `cleared` to hide `#revo-message`. Broadcast to the doc's tab.
+      notifyDoc(message.docId, { msg: 'progress', so_far: changes.length, out_of: changes.length });
+      notifyDoc(message.docId, { msg: 'cleared' });
       sendResponse({ success: true, revisionsCount: changes.length });
-      // Original src/background.js processChangelog sends 'cleared' so the
-      // content script hides `#revo-message` ("Processing changelog...").
-      try { chrome.runtime.sendMessage({ msg: 'cleared', docId: message.docId }); } catch (e) { /* no content listener */ }
     } catch (error) {
       /* eslint-disable-next-line no-console */
       console.error('[REVO message-router] Error processing changelog', error);
       sendResponse({ error: error.message });
       // Always clear "Processing changelog..." even on failure.
-      try { chrome.runtime.sendMessage({ msg: 'cleared', docId: message.docId }); } catch (e) { /* no content listener */ }
+      notifyDoc(message.docId, { msg: 'cleared' });
     }
   },
   
   /** Set author map */
-  'set-author-map': (message, sender, sendResponse) => {
+  'set-author-map': async (message, sender, sendResponse) => {
     self.revoAuthorMaps = self.revoAuthorMaps || {};
     self.revoAuthorMaps[message.docId] = message.authorMap;
+    // Persist so get-stats-data reads it (original e.authorMaps + stats parity).
+    try {
+      const existing = (typeof dbService.getStats === 'function') ? await dbService.getStats(message.docId) : null;
+      await dbService.saveStats({ ...(existing || {}), docId: message.docId, authorMap: message.authorMap, processedAt: Date.now() });
+    } catch (e) { /* keep in-memory */ }
     sendResponse({ success: true });
   },
   

@@ -151,7 +151,7 @@ async function getLastRevision(docId) {
       const revisions = (request.result || []).filter((r) => r.docId === docId).sort(compareRevisions);
       if (revisions.length > 0) {
         const last = revisions[revisions.length - 1];
-        resolve({ seq: last.revno, timestamp: last.timestamp, content: last.content });
+        resolve({ seq: last.revno, revno: last.revno, timestamp: last.timestamp, content: last.content, rendered: last.content, docId: last.docId, tab: last.tab });
       } else {
         resolve({ seq: 0, timestamp: null, content: null });
       }
@@ -192,19 +192,53 @@ function getSessions(docId) {
 }
 
 /**
- * Save paste events
+ * Clear all sessions for a document (original clearAllSessionsByDocId).
+ */
+function clearSessions(docId) {
+  return new Promise((resolve, reject) => {
+    if (!db) { resolve(); return; }
+    const txn = db.transaction([SESSIONS_STORE], 'readwrite');
+    const store = txn.objectStore(SESSIONS_STORE);
+    txn.oncomplete = () => resolve();
+    txn.onabort = () => reject(txn.error);
+    txn.onerror = () => reject(txn.error);
+    const req = store.openCursor();
+    req.onsuccess = (event) => {
+      const cursor = event.target.result;
+      if (!cursor) { return; }
+      if (cursor.value && cursor.value.docId === docId) { store.delete(cursor.primaryKey); }
+      cursor.continue();
+    };
+  });
+}
+
+/**
+ * Save paste events. Per-document clear-then-add, awaiting transaction
+ * completion so `savePasteEvents` resolves only after all `add`s commit.
+ * (Original per-doc `clearAllPastesByDocId`, no global wipe.)
  */
 function savePasteEvents(events) {
   return new Promise((resolve, reject) => {
-    const store = getTransaction(PASTE_EVENTS_STORE, 'readwrite');
-    const request = store.clear();
-    
-    request.onsuccess = () => {
-      const promises = events.map(e => store.add(e));
-      Promise.all(promises).then(resolve).catch(reject);
+    if (!db) { reject(new Error('Database not initialized')); return; }
+    const list = Array.isArray(events) ? events : [];
+    const docIds = [...new Set(list.map(e => e && e.docId).filter(Boolean))];
+
+    const clearedDocs = new Set(docIds);
+
+    // single readwrite txn: delete matching docs, then add; resolve on oncomplete
+    const txn = db.transaction([PASTE_EVENTS_STORE], 'readwrite');
+    const store = txn.objectStore(PASTE_EVENTS_STORE);
+    txn.oncomplete = () => resolve(list.length);
+    txn.onabort = () => reject(txn.error || new Error('paste events transaction aborted'));
+    txn.onerror = () => reject(txn.error);
+
+    const allReq = store.getAll();
+    allReq.onsuccess = () => {
+      const existing = allReq.result || [];
+      existing.forEach(rec => { if (rec && rec.id !== undefined && clearedDocs.has(rec.docId)) { store.delete(rec.id); } });
+      list.forEach(e => store.add(e));
     };
-    
-    request.onerror = () => reject(request.error);
+    allReq.onerror = () => reject(allReq.error);
   });
 }
 
@@ -249,19 +283,28 @@ function getStats(docId) {
 }
 
 /**
- * Save timeline data
+ * Save timeline data. Per-document clear-then-add, awaiting transaction
+ * completion. (Original `timeline` keyed by docId `put`; no global wipe.)
  */
 function saveTimeline(timeline) {
   return new Promise((resolve, reject) => {
-    const store = getTransaction(TIMELINE_STORE, 'readwrite');
-    const request = store.clear();
-    
-    request.onsuccess = () => {
-      const promises = timeline.map(t => store.add(t));
-      Promise.all(promises).then(resolve).catch(reject);
+    if (!db) { reject(new Error('Database not initialized')); return; }
+    const list = Array.isArray(timeline) ? timeline : [];
+    const docIds = [...new Set(list.map(t => t && t.docId).filter(Boolean))];
+
+    const txn = db.transaction([TIMELINE_STORE], 'readwrite');
+    const store = txn.objectStore(TIMELINE_STORE);
+    txn.oncomplete = () => resolve(list.length);
+    txn.onabort = () => reject(txn.error || new Error('timeline transaction aborted'));
+    txn.onerror = () => reject(txn.error);
+
+    const allReq = store.getAll();
+    allReq.onsuccess = () => {
+      const existing = allReq.result || [];
+      existing.forEach(rec => { if (rec && rec.id !== undefined && docIds.has(rec.docId)) { store.delete(rec.id); } });
+      list.forEach(t => store.add(t));
     };
-    
-    request.onerror = () => reject(request.error);
+    allReq.onerror = () => reject(allReq.error);
   });
 }
 
@@ -280,9 +323,9 @@ function getTimeline(docId) {
 }
 
 /**
- * Delete all data for a document
+ * Delete all data for a document (per-doc; original clearAllRevisionsByDocId).
  */
-function deleteDocumentData(_docId) {
+function deleteDocumentData(docId) {
   return new Promise((resolve, reject) => {
     if (!db) {
       reject(new Error('Database not initialized'));
@@ -291,20 +334,26 @@ function deleteDocumentData(_docId) {
     
     const stores = [REVISIONS_STORE, SESSIONS_STORE, PASTE_EVENTS_STORE, STATS_STORE, TIMELINE_STORE];
     const transaction = db.transaction(stores, 'readwrite');
-    
-    let completed = 0;
-    const total = stores.length;
-    
-    function checkComplete() {
-      completed++;
-      if (completed === total) {resolve();}
-    }
-    
+
+    // Per-document delete (not global clear). docId-keyed stores use key; others scan.
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error || new Error('delete transaction aborted'));
+    transaction.onerror = () => reject(transaction.error);
+
     stores.forEach(storeName => {
       const store = transaction.objectStore(storeName);
-      const req = store.clear();
-      req.onsuccess = checkComplete;
-      req.onerror = () => reject(req.error);
+      const hasDocId = store.indexNames.contains('docId');
+
+      if (storeName === STATS_STORE) { store.delete(docId); return; }
+      if (storeName === REVISIONS_STORE) { /* compound key [docId, revno]; scan below */ }
+
+      const req = hasDocId ? store.index('docId').openCursor(IDBKeyRange.only(docId)) : store.openCursor();
+      req.onsuccess = (event) => {
+        const cursor = event.target.result;
+        if (!cursor) { return; }
+        if (hasDocId || (cursor.value && cursor.value.docId === docId)) { store.delete(cursor.primaryKey); }
+        cursor.continue();
+      };
     });
   });
 }
@@ -316,6 +365,7 @@ module.exports = {
   getLastRevision,
   saveSession,
   getSessions,
+  clearSessions,
   savePasteEvents,
   getPasteEvents,
   saveStats,

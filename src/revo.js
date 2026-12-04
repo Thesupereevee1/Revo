@@ -137,14 +137,9 @@
     if (!docId || !revo.token) {
       return;
     }
+    // eslint-disable-next-line no-console
     var metaEl = $('meta[itemprop=\'url\']').attr('content');
-    if (!metaEl) {
-      return;
-    }
     var baseMatch = metaEl.match(/^(https:\/\/docs\.google\.com.*?\/document(?:\/u\/\d+)?\/d\/)/);
-    if (!baseMatch) {
-      return;
-    }
     var baseUrl = baseMatch[1];
     var revisionCount = parseInt(('' + (revo.revisionCount || 0)).replace(/,/g, ''), 10);
     var changelogUrl = baseUrl + docId + '/revisions/load?id=' + docId + '&start=1&end=' + revisionCount + '&token=' + revo.token;
@@ -292,10 +287,11 @@
       revo.setEmail(e.detail.email);
     });
 
-    // Create the main REVO button
-    var revisionCountDisplay = revo.revisionCount
-      ? '<span style="padding-right: 2px;" id="revision-count">' + revo.revisionCount + '</span> revs'
-      : '<img src="https://cloud.githubusercontent.com/assets/21294/4969053/0b7748bc-6857-11e4-9985-89b361f919f8.gif"/> pending';
+    // Create the main REVO button. Always render #revision-count span so
+    // setRevisionCount() can update it (original always-rendered span).
+    var revisionCountDisplay = '<span style="padding-right: 2px;" id="revision-count">' +
+      (revo.revisionCount || '<img src="https://cloud.githubusercontent.com/assets/21294/4969053/0b7748bc-6857-11e4-9985-89b361f919f8.gif"/>') +
+      '</span> revs';
     
     var revoBtn = $('<div>')
       .attr({
@@ -321,7 +317,10 @@
     // Button click handler
     revoBtn.on('click', function () {
       if ($(this).attr('disabled') === 'disabled') {return false;}
-      
+
+      // Reset kill state so progress can re-show (original removes 'killed').
+      $('#progress').removeClass('killed');
+
       revo.safeSendMessage({
         msg: 'clear-killed',
         docId: revo.getDocId()
@@ -345,6 +344,38 @@
       }
       return false;
     });
+
+    // Info panel
+    /* eslint-disable-next-line no-unused-vars */
+    var revoBox = $('<div>')
+      .attr({
+        id: 'revo-box',
+        'class': 'docs-docos-activitybox docos-enable-new-header',
+        'aria-label': 'revo box',
+        tabindex: '0'
+      })
+      .css('display', 'none')
+      .html([
+        '<div class="docs-docos-activitybox-inner" dir="ltr" style="text-align:left;">',
+        '<div class="docos docos-streampane-container docos-enable-docs-header" tabindex="0">',
+        '<div class="docos-streampane-content">',
+        '<div class="docos-streampane-header">',
+        '<div class="docos-new-comment-button jfk-button jfk-button-standard" role="button" revo-action="playback" aria-disabled="false" tabindex="0" style="-webkit-user-select:none;">',
+        '<div class="docos-new-comment-icon docos-icon-insert-comment docos-icon"></div>',
+        'Play <span id="existing-revisions-count">57</span> stored revisions',
+        '</div>',
+        '<div class="docos-new-comment-button jfk-button jfk-button-standard" role="button" revo-action="delete" aria-disabled="false" tabindex="0" style="-webkit-user-select:none;">',
+        '<div class="docos-new-comment-icon docos-icon-insert-comment docos-icon"></div>',
+        'Delete',
+        '</div>',
+        '<div class="docos-new-comment-button jfk-button jfk-button-standard" role="button" revo-action="rerender" aria-disabled="false" tabindex="0" style="-webkit-user-select:none;">',
+        '<div class="docos-new-comment-icon docos-icon-insert-comment docos-icon"></div>',
+        'Re-render',
+        '</div>',
+        '</div>',
+        '</div>'
+      ].join(''))
+      .appendTo('body');
 
     // Action buttons inside the revo-box
     $('.docos-new-comment-button', '#revo-box').on('click', function () {
@@ -380,38 +411,6 @@
     }).on('mouseout', function () {
       $(this).removeClass('jfk-button-hover');
     });
-
-    // Info panel
-    /* eslint-disable-next-line no-unused-vars */
-    var revoBox = $('<div>')
-      .attr({
-        id: 'revo-box',
-        'class': 'docs-docos-activitybox docos-enable-new-header',
-        'aria-label': 'revo box',
-        tabindex: '0'
-      })
-      .css('display', 'none')
-      .html([
-        '<div class="docs-docos-activitybox-inner" dir="ltr" style="text-align:left;">',
-        '<div class="docos docos-streampane-container docos-enable-docs-header" tabindex="0">',
-        '<div class="docos-streampane-content">',
-        '<div class="docos-streampane-header">',
-        '<div class="docos-new-comment-button jfk-button jfk-button-standard" role="button" revo-action="playback" aria-disabled="false" tabindex="0" style="-webkit-user-select:none;">',
-        '<div class="docos-new-comment-icon docos-icon-insert-comment docos-icon"></div>',
-        'Play <span id="existing-revisions-count">57</span> stored revisions',
-        '</div>',
-        '<div class="docos-new-comment-button jfk-button jfk-button-standard" role="button" revo-action="delete" aria-disabled="false" tabindex="0" style="-webkit-user-select:none;">',
-        '<div class="docos-new-comment-icon docos-icon-insert-comment docos-icon"></div>',
-        'Delete',
-        '</div>',
-        '<div class="docos-new-comment-button jfk-button jfk-button-standard" role="button" revo-action="rerender" aria-disabled="false" tabindex="0" style="-webkit-user-select:none;">',
-        '<div class="docos-new-comment-icon docos-icon-insert-comment docos-icon"></div>',
-        'Re-render',
-        '</div>',
-        '</div>',
-        '</div>'
-      ].join(''))
-      .appendTo('body');
 
     // Modal overlay
     $('<div id="modal-overlay" style="display:none;">').appendTo('body');
@@ -471,9 +470,6 @@
       });
     });
 
-    // AUTO-RUN sign-in flow
-    $('input.sign-in').trigger('click');
-
     // Success callback — always grants entitlement in this build
     var grantEntitlement = function (_response) {
       window.revoEntitled = true;
@@ -496,6 +492,9 @@
       }, grantEntitlement);
       return false;
     });
+
+    // AUTO-RUN sign-in flow (bind before trigger; original ordering)
+    $('input.sign-in').trigger('click');
 
     // Manual sign-in handlers
     var handleManualSignIn = function (isUntrusted) {
@@ -542,9 +541,50 @@
   });
 
   // ----------------------------------------------------------------
+  // Progress rendering (original revo.updateProgress).
+  // `#so_far`/`#out_of`, every-50 `firstMark` time estimate into `.time-col`,
+  // `.upload-progress-bar` width, `e >= out_of - 1` completion.
+  // ----------------------------------------------------------------
+  revo.updateProgress = function (soFar, outOf) {
+    var e = Number(soFar) || 0;
+    var a = Number(outOf) || 0;
+    $('#so_far').text(Math.min(e, a));
+    $('#out_of').text(a);
+
+    if (e % 50 === 0) {
+      var o = revo.firstMark;
+      var i = [e, new Date().getTime()];
+      if (o.length) {
+        var s = ((a - e) / (i[0] - o[0])) * (i[1] - o[1]);
+        $('.time-col').text(humanizeMs(s) + ' left');
+      } else {
+        revo.firstMark = i;
+      }
+    }
+
+    if (e >= a - 1) {
+      $('.upload-file:first').addClass('complete');
+      $('.time-col').html('<img src="https://cloud.githubusercontent.com/assets/21294/4967993/00bf782e-682d-11e4-93e7-106fcf26f6a0.gif" class="sprite sprite_web s_web_s_check">');
+      $('a.dest').text('View');
+    }
+    $('.upload-progress-bar').css('width', (a ? (e / a) * 100 : 0) + '%');
+  };
+
+  // moment.duration(ms).humanize() fallback (moment.js stub in this build).
+  function humanizeMs(ms) {
+    if (!isFinite(ms) || ms < 0) {return 'a few seconds';}
+    if (ms < 60000) {return ms < 30000 ? 'a few seconds' : 'about a minute';}
+    if (typeof moment === 'object' && moment.duration) {return moment.duration(ms).humanize();}
+    var mins = Math.round(ms / 60000);
+    if (mins < 60) {return mins + ' minute' + (mins === 1 ? '' : 's');}
+    var hrs = Math.round(ms / 3600000);
+    return hrs + ' hour' + (hrs === 1 ? '' : 's');
+  }
+
+  // ----------------------------------------------------------------
   // Runtime message listener
   // ----------------------------------------------------------------
-  if (!revo.extensionContextValid() || !chrome.runtime.onMessage) { return; }
+  if (!revo.extensionContextValid() || !chrome.runtime.onMessage) { return revo; }
   try { chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
     switch (message.msg) {
       case 'token':
