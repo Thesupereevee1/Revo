@@ -619,6 +619,17 @@
         // swallows every subsequent #revo click. Hide it when work completes.
         $('#progress').hide();
         $('#modal-overlay').hide();
+        // First click had no stored revisions at click time; after processing
+        // there are. Re-check so #revo-box appears without a second click.
+        revo.safeSendMessage({
+          msg: 'get-last-revision',
+          docId: revo.getDocId()
+        }, function (response) {
+          if (response && response.seq > 0) {
+            $('#existing-revisions-count').text(formatNumber(parseInt(response.seq, 10)));
+            $('#revo-box').show();
+          }
+        });
         break;
       case 'clearing':
         $('#revo-message').show().find('span').text('Clearing existing revisions...');

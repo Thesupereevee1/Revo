@@ -26,14 +26,22 @@ function docUrlPattern(docId) { return '*://docs.google.com/*' + docId + '*'; }
 
 function notifyDoc(docId, payload) {
   const message = { docId, ...payload };
-  // runtime fallback for extension pages/tests
-  try { chrome.runtime.sendMessage(message); } catch (e) { /* no listener */ }
+  // runtime fallback for extension pages/tests. MV3 returns a Promise; when
+  // no extension page listens it rejects with "Receiving end does not exist".
+  // Always consume it to avoid an unhandled rejection / console error.
+  try {
+    const result = chrome.runtime.sendMessage(message, () => { void chrome.runtime.lastError; });
+    if (result && typeof result.catch === 'function') { result.catch(() => {}); }
+  } catch (e) { /* no listener */ }
   try {
     if (chrome.tabs && typeof chrome.tabs.query === 'function') {
       chrome.tabs.query({ url: docUrlPattern(docId) }, (tabs) => {
         (tabs || []).forEach(tab => {
           if (tab && tab.id !== undefined) {
-            try { chrome.tabs.sendMessage(tab.id, message); } catch (e) { /* no content listener */ }
+            try {
+              const sent = chrome.tabs.sendMessage(tab.id, message, () => { void chrome.runtime.lastError; });
+              if (sent && typeof sent.catch === 'function') { sent.catch(() => {}); }
+            } catch (e) { /* no content listener */ }
           }
         });
       });

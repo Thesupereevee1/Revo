@@ -13,7 +13,8 @@ const fs = require('fs');
 const repoRoot = path.resolve(__dirname, '..');
 const extensionPath = fs.existsSync(path.join(repoRoot, 'dist', 'manifest.json'))
   ? path.join(repoRoot, 'dist') : repoRoot;
-const DOC_URL = 'https://docs.google.com/document/d/TESTDOC123/edit';
+const DOC_ID = 'TESTDOC' + Date.now();
+const DOC_URL = `https://docs.google.com/document/d/${DOC_ID}/edit`;
 const HTML = `<!doctype html><html><head>
 <meta itemprop="url" content="${DOC_URL}">
 <script>window._docs_flag_initialData={info_params:{token:'TOKEN123'},'docs-hue':'a@b.com'};<\/script>
@@ -43,6 +44,16 @@ test('Revo button click triggers changelog and re-click shows stored revisions',
       return route.fulfill({ status: 200, contentType: 'text/html', body: HTML });
     });
 
+    let [sw] = context.serviceWorkers();
+    if (!sw) { sw = await context.waitForEvent('serviceworker', { timeout: 10000 }); }
+    await sw.evaluate(() => {
+      self.__revoUnhandled = [];
+      self.addEventListener('unhandledrejection', (event) => {
+        self.__revoUnhandled.push(String((event.reason && event.reason.message) || event.reason));
+        event.preventDefault();
+      });
+    });
+
     const page = await context.newPage();
     const errors = [];
     page.on('console', m => { if (m.type() === 'error') { errors.push(m.text()); } });
@@ -57,11 +68,19 @@ test('Revo button click triggers changelog and re-click shows stored revisions',
     await expect.poll(() => requests.some(u => u.includes('revisions/tiles')), { timeout: 10000 }).toBe(true);
     await expect.poll(() => requests.some(u => u.includes('revisions/load')), { timeout: 10000 }).toBe(true);
 
+    // The FIRST click must end with an actionable UI (no "nothing pops up").
+    await page.waitForTimeout(2000); // allow cleared -> get-last-revision roundtrip
+    await expect(page.locator('#revo-box')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('#existing-revisions-count')).toHaveText('2');
+
     // Regression: overlay must NOT block a second real click.
     await page.click('#revo', { timeout: 5000 });
-    await expect(page.locator('#revo-box')).toBeVisible();
+    // The second click reaches the button and toggles the now-visible box.
+    await expect(page.locator('#revo-box')).toBeHidden();
     await expect(page.locator('#existing-revisions-count')).toHaveText('2');
     expect(errors).toEqual([]);
+    // MV3 sendMessage must not leave unhandled "no receiving end" rejections.
+    expect(await sw.evaluate(() => self.__revoUnhandled || [])).toEqual([]);
   } finally {
     await context.close();
   }

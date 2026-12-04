@@ -59,6 +59,25 @@ describe('db-service against real IndexedDB', () => {
     expect(b[0].docId).toBe('B');
   });
 
+  it('saveTimeline does not throw and replaces only this doc rows', async () => {
+    await service.saveTimeline([{ docId: 'A', timestamp: 1, character_count: 1, start_i: 0 }]);
+    await service.saveTimeline([{ docId: 'A', timestamp: 2, character_count: 2, start_i: 1 }]);
+    const rows = await service.getTimeline('A');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].timestamp).toBe(2);
+  });
+
+  it('saveTimeline isolates docs when explicit ids collide and clears only that doc', async () => {
+    await service.saveTimeline([{ id: 1, docId: 'B', timestamp: 1 }]);
+    await expect(service.saveTimeline([{ id: 1, docId: 'A', timestamp: 2 }])).resolves.toBe(1);
+    expect(await service.getTimeline('A')).toHaveLength(1);
+    expect(await service.getTimeline('B')).toHaveLength(1);
+
+    await service.saveTimeline([{ docId: 'A', timestamp: 3 }]);
+    expect((await service.getTimeline('A')).map(r => r.timestamp)).toEqual([3]);
+    expect(await service.getTimeline('B')).toHaveLength(1);
+  });
+
   it('getLastRevision returns the last revision for the doc', async () => {
     await service.saveRevision({ revno: 1, docId: 'A', timestamp: 100, uid: 'u' });
     await service.saveRevision({ revno: 2, docId: 'A', timestamp: 200, uid: 'u' });

@@ -290,7 +290,8 @@ function saveTimeline(timeline) {
   return new Promise((resolve, reject) => {
     if (!db) { reject(new Error('Database not initialized')); return; }
     const list = Array.isArray(timeline) ? timeline : [];
-    const docIds = [...new Set(list.map(t => t && t.docId).filter(Boolean))];
+    // NOTE: must be a Set; .has() below is used to delete stale rows.
+    const docIds = new Set(list.map(t => t && t.docId).filter(Boolean));
 
     const txn = db.transaction([TIMELINE_STORE], 'readwrite');
     const store = txn.objectStore(TIMELINE_STORE);
@@ -302,7 +303,7 @@ function saveTimeline(timeline) {
     allReq.onsuccess = () => {
       const existing = allReq.result || [];
       existing.forEach(rec => { if (rec && rec.id !== undefined && docIds.has(rec.docId)) { store.delete(rec.id); } });
-      list.forEach(t => store.add(t));
+      list.forEach(t => { const { id, ...row } = t; void id; store.add(row); });
     };
     allReq.onerror = () => reject(allReq.error);
   });
