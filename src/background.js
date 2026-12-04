@@ -10,7 +10,6 @@ const { handleMessage, messageHandlers } = require('./message-router.js');
  */
 self.revoKills = {};
 self.revoAuthorMaps = {};
-self.revoPendingRevisions = {};
 
 /**
  * Initialize IndexedDB connection
@@ -27,14 +26,6 @@ async function initDatabase() {
 }
 
 initDatabase();
-
-/**
- * Check if processing should be killed
- */
-function shouldKill(docId) {
-  const kills = self.revoKills || {};
-  return !!kills[docId] && delete kills[docId];
-}
 
 /**
  * Send progress update to content script
@@ -81,6 +72,5 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 // Export for testing (CommonJS service worker)
 module.exports = {
   processChangelog,
-  shouldKill,
   sendProgress
 };
