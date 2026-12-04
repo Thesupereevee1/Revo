@@ -120,4 +120,50 @@ describe('changelog handler: real Google Docs revisions/load format', () => {
     // must not cap at the default page size of 50
     expect(typeof call[2] === 'number' && call[2] >= 1000).toBe(true);
   });
+
+  it('fires UI messages in 0.01 order: clearing -> wiped -> cleared -> progress', async () => {
+    const payload = {
+      changelog: [
+        [{ ty: 'is', ibi: 1, s: 'abc' }, 1000, 'u1', 1],
+        [{ ty: 'is', ibi: 4, s: 'def' }, 2000, 'u1', 2]
+      ]
+    };
+    await handleMessage(
+      { msg: 'changelog', docId: 'd1', changelog: JSON.stringify(payload) },
+      {},
+      jest.fn()
+    );
+
+    // 0.01 wipes the doc's stored data before processing the new changelog
+    // (clearAllRevisionsByDocId covered revisions, sessions, pastes, timeline).
+    expect(dbService.deleteDocumentData).toHaveBeenCalledWith('d1');
+
+    const calls = global.chrome.runtime.sendMessage.mock.calls.map(c => c[0]);
+    const idx = (name) => calls.findIndex(m => m && m.msg === name);
+    expect(idx('clearing')).toBeGreaterThan(-1);
+    expect(idx('cleared')).toBeGreaterThan(idx('clearing'));
+    const firstProgress = idx('progress');
+    expect(firstProgress).toBeGreaterThan(idx('cleared'));
+
+    // progress messages are throttled (~20 updates max) but always end with
+    // a complete one (so_far === out_of), which is what flips the modal's
+    // "Preview" link to "View".
+    const progressMsgs = calls.filter(m => m && m.msg === 'progress');
+    expect(progressMsgs.length).toBeGreaterThan(0);
+    expect(progressMsgs.length).toBeLessThanOrEqual(20);
+    const last = progressMsgs[progressMsgs.length - 1];
+    expect(last.so_far).toBe(last.out_of);
+    expect(last.out_of).toBe(2);
+  });
+
+  it('does not wipe a doc when the payload fails to parse', async () => {
+    // 0.01 wiped before parsing; a parse failure must not destroy the
+    // user's already-stored revisions.
+    await handleMessage(
+      { msg: 'changelog', docId: 'd1', changelog: '{invalid' },
+      {},
+      jest.fn()
+    );
+    expect(dbService.deleteDocumentData).not.toHaveBeenCalled();
+  });
 });

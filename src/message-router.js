@@ -179,18 +179,56 @@ const messageHandlers = {
       // `changelog` (array-of-tuples, `ty`) OR synthetic `changes`.
       const parsedData = parseChangelogPayload(message.changelog);
       const rawChanges = normalizeChanges(extractChanges(parsedData));
+      const authorMap = extractAuthorMap(parsedData);
       // Persist only content-affecting ops, flattened (original buildRevisions:
       // mlti->mts, nm->nmc, rplc->snapshot; CONTENT_TYPES is/ds/iss/dss/msfd).
       const changes = flattenForRender(rawChanges).filter(e => CONTENT_TYPES.includes(e.type || e.ty));
-      
+      const metaOps = rawChanges.filter(e => METADATA_TYPES.includes(e.type || e.ty));
+
+      // 0.01's buildRevisions ordering: `clearing` fires FIRST, then the
+      // doc's stored data is wiped (clearAllRevisionsByDocId), then
+      // `cleared`, then the ops are processed while the progress bar
+      // animates (a progress message per op).
+      //
+      // The wipe happens AFTER a successful parse, which is safer than
+      // 0.01 (which wiped before parsing): a bad payload must not destroy
+      // the user's already-stored revisions.
+      const prevStats = (typeof dbService.getStats === 'function') ? await dbService.getStats(message.docId) : null;
+      notifyDoc(message.docId, { msg: 'clearing' });
+      await dbService.deleteDocumentData(message.docId);
+      notifyDoc(message.docId, { msg: 'cleared' });
+
+      // 0.01 checks shouldKill before every op (one-shot flag set by the
+      // modal X button). With batched saves the equivalent is a single
+      // check before the save loop.
+      if (shouldKill(message.docId)) {
+        sendResponse({ success: true, killed: true, revisionsCount: 0 });
+        return;
+      }
+
       // Rebuild rendered `content` snapshots for playback (original `rendered`).
       const renderedContentByRevno = new Map(
         reconstructRevisions(changes).map(r => [String(r.revno), r])
       );
 
+      // Progress parity with 0.01: it sent one message per op — and ran a
+      // chrome.tabs.query for each one. Throttling to ~20 updates keeps the
+      // bar animation at a small fraction of the messaging cost. out_of
+      // counts ALL ops (0.01 used the changelog length).
+      const totalOps = changes.length + metaOps.length;
+      const stride = Math.max(1, Math.ceil(totalOps / 20));
+      let soFar = 0;
+      const progress = (done) => {
+        if (done > soFar && (done - soFar >= stride || done === totalOps)) {
+          soFar = done;
+          notifyDoc(message.docId, { msg: 'progress', so_far: done, out_of: totalOps });
+        }
+      };
+
       // Store revisions
       let autoRevno = 0;
-      for (const entry of changes) {
+      for (let i = 0; i < changes.length; i++) {
+        const entry = changes[i];
         const inserted = typeof entry.s === 'string' ? entry.s
           : (entry.i && typeof entry.i.s === 'string' ? entry.i.s : '');
         const revision = {
@@ -208,19 +246,19 @@ const messageHandlers = {
           content: (renderedContentByRevno.get(String(entry.revno)) || {}).content || null
         };
         await dbService.saveRevision(revision);
+        progress(i + 1);
       }
 
       // Persist non-rendering metadata ops (original stores these too).
       let metaIndex = 0;
-      for (const entry of rawChanges) {
-        const type = entry.type || entry.ty;
-        if (!METADATA_TYPES.includes(type)) {continue;}
+      for (const entry of metaOps) {
+        metaIndex++;
         await dbService.saveRevision({
-          revno: (entry.revno !== undefined && entry.revno !== null) ? entry.revno : ('meta-' + metaIndex++),
+          revno: (entry.revno !== undefined && entry.revno !== null) ? entry.revno : ('meta-' + metaIndex),
           docId: message.docId,
           timestamp: entry.timestamp,
           uid: entry.uid,
-          type,
+          type: entry.type || entry.ty,
           tab: entry.tab !== undefined ? entry.tab : (entry.nmr ? entry.nmr[1] : null),
           nmr: entry.nmr,
           nmc: entry.nmc,
@@ -229,24 +267,7 @@ const messageHandlers = {
           start_i: 0,
           content: null
         });
-      }
-      
-      // Store author map
-      const authorMap = extractAuthorMap(parsedData);
-      if (Object.keys(authorMap).length > 0) {
-        await dbService.saveStats({
-          docId: message.docId,
-          authorMap,
-          processedAt: Date.now()
-        });
-      }
-      
-      // Kill/abort parity (original shouldKill + msg:'clearing').
-      notifyDoc(message.docId, { msg: 'clearing' });
-      if (shouldKill(message.docId)) {
-        notifyDoc(message.docId, { msg: 'cleared' });
-        sendResponse({ success: true, killed: true, revisionsCount: 0 });
-        return;
+        progress(changes.length + metaIndex);
       }
 
       // Compute and store timeline + sessions over ALL revisions for this doc.
@@ -255,29 +276,34 @@ const messageHandlers = {
       const { timeline, sessions, tabNames } = precomputeStats(allRevisions, authorMap);
       await dbService.saveTimeline(timeline);
 
-      // persist author + tabNames (original stats); per-doc clear sessions.
-      try {
-        const existing = (typeof dbService.getStats === 'function') ? await dbService.getStats(message.docId) : null;
-        await dbService.saveStats({ ...(existing || {}), docId: message.docId, authorMap, tabNames, processedAt: Date.now() });
-      } catch (e) { /* keep */ }
-
+      // Persist author + tabNames (original stats). Merge over the
+      // pre-wipe stats so an author map set via `set-author-map` (absent
+      // from the payload) is not lost by the wipe.
       if (typeof dbService.clearSessions === 'function') { await dbService.clearSessions(message.docId); }
       for (const session of sessions) {
         session.docId = message.docId;
         await dbService.saveSession(session);
       }
-      
+
       // Detect paste events. Always call (empty list clears stale pastes
       // for this doc; per-doc clear, no global wipe).
       const pastes = detectPasteEvents(allRevisions);
       await dbService.savePasteEvents(pastes.map(p => ({ ...p, docId: message.docId })));
-      
-      // Original sends `clearing` before clearing, `progress` per revision,
-      // and `cleared` to hide `#revo-message`. Broadcast to the doc's tab.
-      // Original 0.01 sends `cleared` before the final progress, so the
-      // completed modal (with its View link) remains visible at the end.
-      notifyDoc(message.docId, { msg: 'cleared' });
-      notifyDoc(message.docId, { msg: 'progress', so_far: changes.length, out_of: changes.length });
+
+      const mergedAuthorMap = { ...((prevStats || {}).authorMap || {}), ...authorMap };
+      const mergedTabNames = { ...((prevStats || {}).tabNames || {}), ...tabNames };
+      if (Object.keys(mergedAuthorMap).length > 0 || Object.keys(mergedTabNames).length > 0) {
+        await dbService.saveStats({
+          docId: message.docId,
+          authorMap: mergedAuthorMap,
+          tabNames: mergedTabNames,
+          processedAt: Date.now()
+        });
+      }
+
+      // 0.01 sends no trailing `cleared`: the final progress message
+      // (so_far === out_of) is the last one, and it is what flips the
+      // modal's "Preview" link to "View".
       sendResponse({ success: true, revisionsCount: changes.length });
     } catch (error) {
       /* eslint-disable-next-line no-console */
