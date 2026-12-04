@@ -110,15 +110,11 @@ const messageHandlers = {
   
   /** Preview/playback revision */
   'preview': async (message, sender, sendResponse) => {
-    const revision = await dbService.getLastRevision(message.docId);
-    if (revision && revision.seq > 0) {
-      // Open playback page
-      const playbackUrl = chrome.runtime.getURL(`playback.html?docId=${message.docId}`);
-      chrome.tabs.create({ url: playbackUrl });
-      sendResponse({ success: true });
-    } else {
-      sendResponse({ error: 'No revisions available' });
-    }
+    // 0.01 opens the playback page unconditionally: chrome.tabs.create +
+    // respond "ok". The playback page itself handles the no-revisions case.
+    const playbackUrl = chrome.runtime.getURL(`playback.html?docId=${message.docId}`);
+    chrome.tabs.create({ url: playbackUrl });
+    sendResponse({ ok: true });
   },
   
   /** Clear killed flag */

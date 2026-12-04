@@ -123,7 +123,12 @@ describe('Message Router — Error Handling & Edge Cases', () => {
   });
 
   describe('preview handler', () => {
-    it('should return error when no revisions exist', async () => {
+    it('opens playback unconditionally (0.01 parity: no seq gate)', async () => {
+      // 0.01's background `preview` case is:
+      //   chrome.tabs.create({ url: "/playback.html?docId=" + s.docId }); r("ok")
+      // with no getLastRevision check. A silent gate produced
+      // "clicking View does nothing" when the last-revision lookup
+      // returned seq 0 (e.g., fresh service worker / doc cleared).
       dbService.getLastRevision.mockResolvedValue({ seq: 0, timestamp: null, content: null });
       const message = { msg: 'preview', docId: 'empty-doc' };
 
@@ -131,8 +136,9 @@ describe('Message Router — Error Handling & Edge Cases', () => {
 
       await handleMessage(message, {}, sendResponseMock);
 
-      expect(sendResponseMock).toHaveBeenCalledWith({ error: 'No revisions available' });
-      expect(global.chrome.tabs.create).not.toHaveBeenCalled();
+      expect(global.chrome.runtime.getURL).toHaveBeenCalledWith('playback.html?docId=empty-doc');
+      expect(global.chrome.tabs.create).toHaveBeenCalled();
+      expect(sendResponseMock).toHaveBeenCalledWith({ ok: true });
     });
   });
 
