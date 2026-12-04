@@ -11,6 +11,7 @@ const {
   normalizeChanges,
   extractAuthorMap
 } = require('./changelog');
+const { reconstructRevisions } = require('./render');
 
 /**
  * Map of message handlers
@@ -118,6 +119,11 @@ const messageHandlers = {
       const parsedData = parseChangelogPayload(message.changelog);
       const changes = normalizeChanges(extractChanges(parsedData));
       
+      // Rebuild rendered `content` snapshots for playback (original `rendered`).
+      const renderedContentByRevno = new Map(
+        reconstructRevisions(changes).map(r => [String(r.revno), r.content])
+      );
+
       // Store revisions
       for (const entry of changes) {
         const inserted = typeof entry.s === 'string' ? entry.s
@@ -132,7 +138,8 @@ const messageHandlers = {
           character_count: inserted.length || 0,
           start_i: entry.ibi !== undefined ? entry.ibi
             : (entry.bi !== undefined ? entry.bi
-              : (entry.i && entry.i.bi !== undefined ? entry.i.bi : 0))
+              : (entry.i && entry.i.bi !== undefined ? entry.i.bi : 0)),
+          content: renderedContentByRevno.get(String(entry.revno)) || null
         };
         await dbService.saveRevision(revision);
       }
