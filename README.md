@@ -1,88 +1,252 @@
 # REVO — Google Docs Revision History Player
 
-A Chrome extension that replays the writing history of Google Docs documents. Watch how documents were written, revision by revision.
+**Replay the writing process, one revision at a time.**
 
-## Architecture
+REVO is a Chrome extension that lets you explore and replay the revision history of Google Docs documents. Instead of simply viewing the finished document, REVO lets you watch how it evolved over time, revision by revision.
 
-### Directory Structure
+Explore document changes, navigate through writing sessions, identify potential paste events, and gain insights into how a document was created.
 
+## Features
+
+- **Revision Playback** — Replay a document's writing history revision by revision.
+- **Interactive Timeline** — Navigate through document history and jump between individual revisions.
+- **Document Reconstruction** — Rebuild document snapshots from revision change data.
+- **Writing Session Analysis** — Identify writing sessions and explore activity over time.
+- **Paste Event Detection** — Identify potential paste events within document revision history.
+- **Document Statistics** — Explore writing activity, authors, sessions, and document statistics.
+- **Local Data Storage** — Uses IndexedDB to manage collected revision data.
+
+## Project Structure
+
+```text
+revo/
+├── src/                         # Application source code
+│   ├── helpers.js               # Shared utility functions
+│   ├── revo.js                  # Google Docs content script and UI
+│   ├── background.js             # Chrome MV3 service worker
+│   ├── db-service.js             # IndexedDB data access layer
+│   ├── computation.js            # Timeline and session calculations
+│   ├── changelog.js              # Revision payload normalization
+│   ├── render.js                 # Document snapshot reconstruction
+│   ├── message-router.js         # Extension message routing
+│   ├── playback.js               # Revision playback interface
+│   └── stats.js                  # Statistics interface
+│
+├── lib/                         # Third-party libraries
+├── css/                         # Application stylesheets
+├── images/                      # Extension icons and UI assets
+├── tests/                       # Automated tests
+├── scripts/
+│   ├── build.mjs                # Production build script
+│   └── bench.cjs                # Benchmarks
+│
+├── playback.html                # Playback page
+├── stats.html                   # Statistics page
+├── data-getter.js               # Playback data-fetching script
+├── data-getter-stats.js         # Statistics data-fetching script
+├── injected.js                  # Main-world injected script
+├── manifest.json                # Chrome extension manifest
+├── package.json                 # Dependencies and npm scripts
+├── playwright.config.cjs        # Playwright configuration
+├── eslint.config.cjs             # ESLint configuration
+├── LICENSE.md                   # EEVEE License
+└── dist/                        # Generated extension build (gitignored)
 ```
-revo-test/
-├── src/                    # Source code (unminified)
-│   ├── helpers.js          # Utility functions (escapeHtml, formatNumber, etc.)
-│   ├── revo.js             # Content script - UI integration with Google Docs
-│   ├── background.js       # Service worker - IndexedDB operations
-│   ├── db-service.js       # IndexedDB data access layer
-│   ├── computation.js      # Timeline/session/paste event calculations
-│   └── message-router.js   # Chrome runtime message handlers
-├── lib/                    # Third-party libraries (inline copies)
-│   ├── jquery.js
-│   ├── jquery-ui.js
-│   ├── d3.js
-│   ├── moment.js
-│   ├── async.js
-│   └── rickshaw.js
-├── css/                    # Stylesheets
-│   ├── playback.css
-│   ├── stats.css
-│   ├── progress.css
-│   └── ...
-├── tests/                  # Test suites
-│   ├── helpers.test.js
-│   ├── computation.test.js
-│   ├── db-service.test.js
-│   ├── message-router.test.js
-│   ├── playback.test.js
-│   └── stats.test.js
-├── scripts/                # Build scripts
-│   └── build.mjs           # Modernized build process
-├── playback.html           # Playback page
-├── stats.html              # Statistics page
-├── manifest.json           # Chrome Extension MV3 manifest
-├── package.json            # Node.js dependencies
-└── eslint.config.js        # Linting configuration
-```
 
-### Key Components
+### Core Modules
 
-| File | Purpose |
-|------|---------|
-| `src/revo.js` | Content script injected into Google Docs; creates the REVO button and handles UI interactions |
-| `src/background.js` | Service worker handling IndexedDB storage and background processing |
-| `src/helpers.js` | Shared utilities: HTML escaping, number formatting, time calculations |
-| `src/db-service.js` | Abstracted IndexedDB layer with promisified database operations |
-| `src/computation.js` | Business logic: timeline computation, session detection, paste event identification |
-| `src/message-router.js` | Message routing between content scripts, background, and pages |
+| Module                  | Description                                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `src/revo.js`           | Injects the REVO interface into Google Docs and handles user interactions.                                    |
+| `src/background.js`     | Initializes IndexedDB and coordinates background extension operations.                                        |
+| `src/helpers.js`        | Provides shared utilities for HTML escaping, formatting, and time calculations.                               |
+| `src/db-service.js`     | Provides a promise-based interface for IndexedDB operations.                                                  |
+| `src/computation.js`    | Handles timeline generation, writing session detection, and paste event identification.                       |
+| `src/changelog.js`      | Normalizes Google Docs `revisions/load` responses, including anti-XSSI prefixes and tuple-based change lists. |
+| `src/render.js`         | Reconstructs document snapshots from normalized revision changes.                                             |
+| `src/message-router.js` | Routes messages between content scripts, the background service worker, and extension pages.                  |
+| `src/playback.js`       | Powers revision playback, timeline scrubbing, and tab switching.                                              |
+| `src/stats.js`          | Powers document statistics, including writing sessions and author information.                                |
 
-## Running Tests
+## Getting Started
+
+### Prerequisites
+
+Before installing REVO, make sure you have:
+
+- [Google Chrome](https://www.google.com/chrome/)
+- [Node.js](https://nodejs.org/) and npm
+- Git
+
+### Installation
+
+Clone the repository:
 
 ```bash
-# Run all tests
-npm test
+git clone https://github.com/Thesupereevee1/Revo
+cd revo
+```
 
-# Run tests in watch mode
-npm run test:watch
+Install dependencies:
 
-# Run with coverage
-npm test -- --coverage
+```bash
+npm install
 ```
 
 ## Building
 
-```bash
-# Build for distribution
-npm run build
+Generate the Chrome extension build:
 
-# Output will be in ./dist/
+```bash
+npm run build
 ```
 
-## Installation (Development)
+This creates the `dist/` directory, containing the complete unpacked Chrome extension.
 
-1. Open Chrome and navigate to `chrome://extensions/`
-2. Enable "Developer mode"
-3. Click "Load unpacked"
-4. Select the root directory of this project
+### Loading the Extension
+
+1. Open Google Chrome.
+2. Navigate to `chrome://extensions/`.
+3. Enable **Developer mode**.
+4. Click **Load unpacked**.
+5. Select the project's `dist/` directory.
+6. Open a Google Docs document and look for the REVO interface.
+
+The extension must be rebuilt after source changes for those changes to appear in the generated build.
+
+## Development
+
+To automatically rebuild the extension when source files change:
+
+```bash
+npm run dev
+```
+
+### Build Process
+
+The build script (`scripts/build.mjs`) handles the following operations:
+
+**1. Background Service Worker Bundling**
+
+- Uses esbuild to bundle `src/background.js`.
+- Produces a self-contained classic IIFE at `dist/background.js`.
+- Ensures compatibility with Chrome Manifest V3 service workers, which do not support CommonJS `require()`.
+
+**2. Application Asset Compilation**
+
+Copies the required application assets into `dist/`, including:
+
+- Content scripts and page scripts
+- Third-party libraries from `lib/`
+- Stylesheets from `css/`
+- Images and extension icons
+- HTML pages
+- `injected.js`
+
+**3. Manifest Generation**
+
+Generates `dist/manifest.json` and configures the background service worker to use the bundled `dist/background.js`.
+
+The resulting `dist/` directory contains everything required to load REVO as an unpacked Chrome extension.
+
+**Note:** The `dist/` directory is generated automatically. Make source changes in the appropriate project directories rather than editing generated files directly.
+
+## Testing
+
+REVO includes automated unit, integration, and browser tests.
+
+### Jest — Unit and Integration Tests
+
+Jest runs the unit and integration test suites using jsdom.
+
+Run all tests with coverage:
+
+```bash
+npm test
+```
+
+Run all tests without coverage:
+
+```bash
+npx jest
+```
+
+Run tests in watch mode:
+
+```bash
+npm run test:watch
+```
+
+Run source-focused tests:
+
+```bash
+npm run test:unit
+```
+
+The Jest test suites cover:
+
+- Shared utility functions
+- Timeline and session computations
+- IndexedDB operations
+- Message routing
+- Revision payload normalization
+- Document reconstruction
+- Google Docs integration
+- Playback functionality
+- Statistics functionality
+- Background service worker integration
+- Edge cases
+- CSS asset checks
+
+**Verified results:** 16 test suites and 166 tests passing.
+
+### Playwright — Browser Tests
+
+Playwright runs browser-level tests in headless Chromium.
+
+Run the browser tests:
+
+```bash
+npx playwright test
+```
+
+The three browser test files are:
+
+| Test File                             | Description                                                                             |
+| ------------------------------------- | --------------------------------------------------------------------------------------- |
+| `tests/browser-playwright.test.cjs`   | Loads the extension in a real browser context.                                          |
+| `tests/extension-playwright.test.cjs` | Launches Chromium with the extension and verifies the service worker and `injected.js`. |
+| `tests/revo-click-mock.test.cjs`      | Tests an actual click on `#revo` using a mock Google Docs page.                         |
+
+Playwright is configured through `playwright.config.cjs` and uses the `.test.cjs` pattern to keep browser tests separate from Jest's `.test.js` suites.
+
+## Technology Stack
+
+| Technology                    | Purpose                            |
+| ----------------------------- | ---------------------------------- |
+| JavaScript (CommonJS)         | Application source modules         |
+| Chrome Extensions Manifest V3 | Browser extension platform         |
+| IndexedDB                     | Local revision data storage        |
+| esbuild                       | Background service worker bundling |
+| Jest                          | Unit and integration testing       |
+| jsdom                         | Browser environment simulation     |
+| Playwright                    | Real-browser testing               |
+| jQuery / jQuery UI            | UI functionality                   |
+| D3.js                         | Data visualization                 |
+| Rickshaw                      | Timeline and chart visualization   |
+| Moment.js                     | Date and time handling             |
+| Async.js                      | Asynchronous utilities             |
 
 ## License
 
-MIT
+REVO is licensed under the **EEVEE License**.
+
+Copyright (c) 2026 Thesupereevee
+
+See [LICENSE.md](LICENSE.md) for the complete license terms.
+
+All copies, forks, and derivative works must be distributed under the same EEVEE License. Alternative licenses are not permitted.
+
+---
+
+**REVO — See how the document came to be.**
