@@ -5,6 +5,8 @@ node_modules/
 package-lock.json
 !.gitignore
 0.01/
+dist.pem
+dist.crx
 
 # Original minified source files (historical reference, not used in build)
 revo.min.js
