@@ -64,6 +64,10 @@ body.docshow, body.extract_show {
 #revisionSlider {
   font-size: 11px;
   z-index: 99999;
+  /* Start clear of the leftstep/rightstep buttons (sitting ~340px from the
+     viewport's left at 1280px wide) instead of passing underneath them. */
+  margin-left: 40px;
+  width: 610px;
 }
 
 ins {
@@ -197,11 +201,13 @@ del {
 }
 
 #speed_control_container {
-  float: left;
-  position: relative;
-  top: 41px;
+  /* Parked in the gray gutter left of the white document (#page is
+     centered at 816px wide -> its left edge is 50% - 408px; keep an 8px
+     gap). Stays outside the visual doc area at any viewport width. */
+  position: absolute;
+  left: calc(50% - 460px);
+  top: 79px;
   font-size: 10px;
-  left: -100px;
   width: 44px;
   text-align: center;
 }

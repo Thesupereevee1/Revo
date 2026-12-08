@@ -365,7 +365,8 @@
     });
 
     if (activeTab !== null && !tabIndices[activeTab]) {activeTab = null;}
-    $('#tabs').toggle(names.length > 0);
+    // Tabs UI is fully hidden: never show the #tabs div.
+    $('#tabs').hide();
     markActiveTab();
   };
 
