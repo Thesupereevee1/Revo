@@ -9,6 +9,10 @@
 // render, without changing the data model.
 // ============================================================
 
+// Wrapped in an IIFE so this file can be loaded as a classic
+// browser content script (shared scope) as well as a CommonJS module.
+(function () {
+
 const CONTENT_TYPES = ['is', 'ds', 'iss', 'dss', 'msfd'];
 
 function escapeHtml(text) {
@@ -91,6 +95,22 @@ function renderContent(tab, highlight, kind) {
  * @returns {Array<{revno, timestamp, uid, type, tab, content}>}
  */
 function reconstructRevisions(entries) {
+  return processEntries(entries).revisions;
+}
+
+/**
+ * Full reconstruction: per-revision rendered snapshots PLUS the final
+ * per-tab cell arrays. Final cells are `{ s: string, ty?: 'sug' | 'sugd' }`
+ * (one character per cell; `s === '\n'` marks a paragraph boundary).
+ * Nothing in `entries` is mutated.
+ * @param {Array} entries normalized change entries
+ * @returns {{ revisions: Array<revision>, tabs: Object<string, Array<{s,ty?}>> }}
+ */
+function reconstructFinalState(entries) {
+  return processEntries(entries);
+}
+
+function processEntries(entries) {
   const flat = flattenForRender(Array.isArray(entries) ? entries : []);
   const tabs = {};
   const revisions = [];
@@ -133,7 +153,18 @@ function reconstructRevisions(entries) {
       for (let i = si - 1; i <= ei - 1; i++) { if (tab[i]) { tab[i].ty = 'sugd'; } }
     }
   }
-  return revisions;
+  return { revisions, tabs };
 }
 
-module.exports = { reconstructRevisions, escapeHtml, flattenForRender };
+const api = {
+  reconstructRevisions,
+  reconstructFinalState,
+  renderContent,
+  escapeHtml,
+  flattenForRender
+};
+
+if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
+if (typeof globalThis !== 'undefined') { globalThis.RevoRender = api; }
+
+}());

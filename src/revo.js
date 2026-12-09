@@ -68,6 +68,39 @@
     return document.title.split(' - ')[0];
   };
 
+  // ----------------------------------------------------------------
+  // Shared URL construction for Google Docs revision endpoints.
+  // Single source of truth (also used by src/inspect.js); no
+  // request logic is duplicated elsewhere. Returns null when the
+  // `meta[itemprop=url]` tag is missing or isn't a Google Docs URL.
+  // ----------------------------------------------------------------
+  revo.getDocsBaseUrl = function () {
+    var metaEl = $('meta[itemprop=\'url\']').attr('content');
+    if (!metaEl) { return null; }
+    var baseMatch = metaEl.match(/^(https:\/\/docs\.google\.com.*?\/document(?:\/u\/\d+)?\/d\/)/);
+    return baseMatch ? baseMatch[1] : null;
+  };
+
+  /**
+   * Build a Google Docs revisions URL.
+   * @param {string} kind 'tiles' -> revisions/tiles; anything else -> revisions/load
+   * @param {string} docId document id
+   * @param {string} token docs session token (from _docs_flag_initialData)
+   * @param {number} [start] revisions/load `start` (default 1)
+   * @param {number} [end] revisions/load `end` (default 0)
+   * @returns {string|null} full URL, or null when no Google Docs base can be found
+   */
+  revo.buildRevisionsUrl = function (kind, docId, token, start, end) {
+    var baseUrl = revo.getDocsBaseUrl();
+    if (!baseUrl) { return null; }
+    if (kind === 'tiles') {
+      return baseUrl + docId + '/revisions/tiles?id=' + docId + '&start=1&showDetailedRevisions=false&token=' + token;
+    }
+    var from = (start === undefined || start === null) ? 1 : start;
+    var to = (end === undefined || end === null) ? 0 : end;
+    return baseUrl + docId + '/revisions/load?id=' + docId + '&start=' + from + '&end=' + to + '&token=' + token;
+  };
+
   // Fetch revision count from Google Docs revision tiles endpoint.
   // Preserves original revo.min.js behavior; safely no-ops in non-browser/test envs.
   revo.getRevisionCount = revo.getRevisionCount || function () {
@@ -88,14 +121,12 @@
       console.error('[REVO] getRevisionCount: meta[itemprop=url] missing');
       return;
     }
-    var baseMatch = metaEl.match(/^(https:\/\/docs\.google\.com.*?\/document(?:\/u\/\d+)?\/d\/)/);
-    if (!baseMatch) {
+    var tilesUrl = revo.buildRevisionsUrl('tiles', docId, revo.token);
+    if (!tilesUrl) {
       /* eslint-disable-next-line no-console */
       console.error('[REVO] getRevisionCount: could not match Google Docs base URL', metaEl);
       return;
     }
-    var baseUrl = baseMatch[1];
-    var tilesUrl = baseUrl + docId + '/revisions/tiles?id=' + docId + '&start=1&showDetailedRevisions=false&token=' + revo.token;
     $.ajax({
       type: 'get',
       url: tilesUrl,
@@ -157,12 +188,13 @@
     if (!docId || !revo.token) {
       return;
     }
-    // eslint-disable-next-line no-console
-    var metaEl = $('meta[itemprop=\'url\']').attr('content');
-    var baseMatch = metaEl.match(/^(https:\/\/docs\.google\.com.*?\/document(?:\/u\/\d+)?\/d\/)/);
-    var baseUrl = baseMatch[1];
     var revisionCount = parseInt(('' + (revo.revisionCount || 0)).replace(/,/g, ''), 10);
-    var changelogUrl = baseUrl + docId + '/revisions/load?id=' + docId + '&start=1&end=' + revisionCount + '&token=' + revo.token;
+    var changelogUrl = revo.buildRevisionsUrl('load', docId, revo.token, 1, revisionCount);
+    if (!changelogUrl) {
+      /* eslint-disable-next-line no-console */
+      console.error('[REVO] getChangelog: could not match Google Docs base URL - skipping revisions/load fetch');
+      return;
+    }
     $.ajax({
       type: 'get',
       url: changelogUrl,

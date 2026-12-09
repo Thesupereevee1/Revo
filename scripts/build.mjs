@@ -51,7 +51,10 @@ async function build() {
 
   // --- Content scripts (pure CJS but loaded as classic content scripts;
   //     these files don't `require` at runtime) -> dist/src/ ---
-  const contentScripts = ['helpers.js', 'revo.js', 'playback.js', 'stats.js'];
+  const contentScripts = [
+    'helpers.js', 'revo.js', 'playback.js', 'stats.js',
+    'changelog.js', 'render.js', 'inspect.js', 'revo-inspect-bridge.js'
+  ];
   for (const file of contentScripts) {
     const srcFile = path.join(srcDir, file);
     if (fs.existsSync(srcFile)) copy(srcFile, path.join(distDir, 'src', file));

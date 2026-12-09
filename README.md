@@ -221,6 +221,17 @@ The three browser test files are:
 
 Playwright is configured through `playwright.config.cjs` and uses the `.test.cjs` pattern to keep browser tests separate from Jest's `.test.js` suites.
 
+## Console Inspection
+
+Two DevTools-console commands on any Google Doc with REVO active:
+
+- `await REVO.revisions()` / `await REVO.revision(n)` — retrieve the document's revision history in Google Docs' **original wire format**: byte-exact raw response (including the `)]}'` anti-XSSI prefix), untouched `[op, timestamp, uid, revno]` tuples, `ibi`/`si`/`ei` offsets, per-revision inspection. Ranges: `REVO.revisions({ start, end })`.
+- `await REVO.document()` — inspect the current document exactly as the existing script sees it: per-tab character cells, explicit paragraph boundaries, suggestion spans (`sug`/`sugd`), character counts, rendered snapshots from `render.js`. Three explicit zones: `sourceData` (verbatim source) vs `reconstructed` (what `render.js` builds) vs `unavailableFromSource` (page breaks, section breaks + layout, headers/footers, table objects, named styles — what the source cannot provide; nothing is invented).
+
+Same authentication + shared URL construction as the built-in pipeline (lives on `window.revo`); no new permissions or endpoints. Errors are explicit (`TOKEN_MISSING`, `HTTP_403`, `PARSE_FAILED`, ...). Caching is explicit: `REVO.revisions()` / `REVO.document()` always fetch live; `REVO.revision(n)` reuses the last fetch only when it covers `n`, tagged `fromCache` + `fetchedAt`.
+
+Full documentation + examples: [docs/console-inspection.md](docs/console-inspection.md)
+
 ## Technology Stack
 
 | Technology                    | Purpose                            |

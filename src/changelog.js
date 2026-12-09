@@ -15,6 +15,10 @@
 // Both are normalized to one revision shape here.
 // ============================================================
 
+// Wrapped in an IIFE so this file can be loaded as a classic
+// browser content script (shared scope) as well as a CommonJS module.
+(function () {
+
 const ANTI_XSSI_RE = /^\)\]\}'\s*/;
 
 /** Strip Google Docs anti-XSSI prefix and surrounding whitespace. */
@@ -112,7 +116,7 @@ function extractAuthorMap(parsedData) {
   return authorMap;
 }
 
-module.exports = {
+const api = {
   stripJsonPrefix,
   parseChangelogPayload,
   extractChanges,
@@ -120,3 +124,8 @@ module.exports = {
   normalizeChanges,
   extractAuthorMap
 };
+
+if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
+if (typeof globalThis !== 'undefined') { globalThis.RevoChangelog = api; }
+
+}());

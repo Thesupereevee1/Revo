@@ -3,7 +3,7 @@
   "manifest_version": 3,
   "name": "REVO",
   "description": "Watch and replay the writing process in Google Docs",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "content_scripts": [
     {
       "matches": ["*://docs.google.com/document/*/edit*"],
@@ -12,7 +12,10 @@
         "lib/jquery.scrollTo.min.js",
         "lib/moment.js",
         "src/helpers.js",
-        "src/revo.js"
+        "src/changelog.js",
+        "src/render.js",
+        "src/revo.js",
+        "src/inspect.js"
       ],
       "css": ["css/progress.css"]
     }
@@ -24,7 +27,7 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["images/*.png", "images/*.gif", "injected.js"],
+      "resources": ["images/*.png", "images/*.gif", "injected.js", "src/revo-inspect-bridge.js"],
       "matches": ["*://docs.google.com/*"]
     }
   ],
