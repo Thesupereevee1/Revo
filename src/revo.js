@@ -142,6 +142,14 @@
     if (typeof $ !== 'function' || typeof $.ajax !== 'function') {
       return;
     }
+    if (!revo.extensionContextValid()) {
+      // The changelog save is delivered to the background via
+      // chrome.runtime.sendMessage; with an invalidated context the fetch
+      // would succeed but the save would be silently dropped.
+      /* eslint-disable-next-line no-console */
+      console.warn('[REVO] getChangelog skipped: extension context invalidated - refresh the page to reconnect.');
+      return;
+    }
     // Wait for revisions/tiles so `end` uses the real revision count
     // instead of 0 (original code had a race here).
     try { await revo.revisionReady; } catch (e) { /* proceed with fallback */ }
@@ -360,6 +368,45 @@
             $('#existing-revisions-count').text(formatNumber(parseInt(response.seq, 10)));
             $('#revo-box').show();
           } else {
+            // The button always tries the SAVED path first (seq > 0 -> show
+            // #revo-box). Reaching here means there is nothing stored to
+            // reopen, so we (re)process the changelog. Log WHY we fell back:
+            //   - response undefined  -> background didn't answer (extension
+            //     context invalidated / service worker not ready / lastError)
+            //   - response.error      -> get-last-revision lookup failed in the
+            //     background (IndexedDB open/transaction error)
+            //   - seq <= 0, no error  -> no revisions stored for this docId yet
+            //     (first save) or the stored docId doesn't match this page.
+            // There is NO "document too large" size limit: nothing size- or
+            // staleness-based reprocessing logic exists. The fallback is simply
+            // "nothing stored yet" (or the lookup failed), which is why we now
+            // say so instead of silently starting to process.
+            var docIdForLog = revo.getDocId();
+            if (!response) {
+              if (!revo.extensionContextValid()) {
+                // Extension was reloaded / updated / removed while this page
+                // stayed open: the content script's chrome.runtime is dead.
+                // Fetching the changelog now would succeed, but its save
+                // message could never reach the background, leaving
+                // "Processing changelog..." stuck forever. Tell the user to
+                // refresh instead. Stored revisions are safe - they live in
+                // IndexedDB under the extension id and survive reloads, so a
+                // refresh re-attaches a live content script and the next
+                // click reopens the stored data.
+                $('#revo-message').show().find('span').text('Revo extension was reloaded - refresh this page to reconnect');
+                /* eslint-disable-next-line no-console */
+                console.warn('[REVO] Extension context invalidated (extension reloaded while the page stayed open) - get-last-revision could not run and a changelog save would be dropped. Refresh the page to reconnect; stored revisions are kept in IndexedDB and will reopen on the next click.');
+                return;
+              }
+              /* eslint-disable-next-line no-console */
+              console.warn('[REVO] No response from get-last-revision (service worker not ready / lastError) - processing changelog for doc ' + docIdForLog);
+            } else if (response.error) {
+              /* eslint-disable-next-line no-console */
+              console.warn('[REVO] get-last-revision failed: ' + response.error + ' - processing changelog for doc ' + docIdForLog);
+            } else {
+              /* eslint-disable-next-line no-console */
+              console.log('[REVO] No stored revisions for doc ' + docIdForLog + ' yet - processing changelog now (first save). The stored copy will be available to replay once this finishes.');
+            }
             $('#revo-message').show();
             revo.getChangelog();
           }

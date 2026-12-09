@@ -62,8 +62,9 @@ async function build() {
     copy(path.join(rootDir, 'injected.js'), path.join(distDir, 'injected.js'));
   }
 
-  // Standalone page scripts referenced by playback.html / stats.html
-  for (const file of ['data-getter.js', 'data-getter-stats.js']) {
+  // Standalone page scripts referenced by playback.html
+  // (stats.html's data/rendering role now lives in src/stats.js).
+  for (const file of ['data-getter.js']) {
     const srcFile = path.join(rootDir, file);
     if (fs.existsSync(srcFile)) copy(srcFile, path.join(distDir, file));
   }

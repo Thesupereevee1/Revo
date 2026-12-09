@@ -92,4 +92,35 @@ describe('Revo button click triggers changelog processing', () => {
     revoBtn.click();
     await flush();
   });
+
+  it('when the extension context is invalidated, clicking #revo does NOT fetch the changelog and prompts a refresh instead', async () => {
+    const revo = require('../src/revo');
+    await flush();
+    window.revo.setToken('T');
+    window.dispatchEvent(new window.CustomEvent('tokenExtracted', { detail: { token: 'T', email: 'e' } }));
+    await flush();
+
+    const revoBtn = document.getElementById('revo');
+    expect(revoBtn).toBeTruthy();
+
+    // Simulate an invalidated extension context (extension reloaded while the
+    // page stayed open): with sendMessage no longer a function,
+    // revo.extensionContextValid() returns false, so safeSendMessage never
+    // reaches the background and the get-last-revision callback gets undefined.
+    chromeMock.runtime.sendMessage = undefined;
+
+    revoBtn.click();
+    await flush(); await flush(); await flush();
+
+    // No changelog fetch and no changelog message dispatched.
+    const msgs = sent.map(m => m.msg);
+    expect(msgs).not.toContain('changelog');
+    expect(ajaxCalls.some(u => u.includes('revisions/load'))).toBe(false);
+
+    // The reconnect prompt is shown instead of a stuck "Processing changelog...".
+    const messageEl = document.getElementById('revo-message');
+    expect(messageEl).toBeTruthy();
+    expect(messageEl.style.display).not.toBe('none');
+    expect(messageEl.textContent).toContain('refresh this page to reconnect');
+  });
 });

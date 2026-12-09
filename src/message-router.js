@@ -4,7 +4,7 @@
 // ============================================================
 
 const dbService = require('./db-service');
-const { precomputeStats, detectPasteEvents } = require('./computation');
+const { precomputeStats, detectPasteEvents, computeAuthorStats } = require('./computation');
 const {
   parseChangelogPayload,
   extractChanges,
@@ -90,21 +90,41 @@ const messageHandlers = {
     sendResponse(events);
   },
   
-  /** Get stats data */
+  /** Get stats data (0.01 parity: sessions + timeline always come from
+   *  their own stores; only the author map is optional). Added
+   *  `authorStats` field — computed in the background from revisions,
+   *  sessions and paste events. Always present (empty array on DB error). */
   'get-stats-data': async (message, sender, sendResponse) => {
-    const stats = await dbService.getStats(message.docId);
-    if (!stats) {
-      sendResponse(null);
+    let sessions = [];
+    let timeline = null;
+    let stats = null;
+    let revisions = [];
+    let pasteEvents = [];
+    try {
+      sessions = await dbService.getSessions(message.docId);
+      timeline = await dbService.getTimeline(message.docId);
+      stats = await dbService.getStats(message.docId);
+      revisions = await dbService.getRevisions(message.docId, 0, Infinity);
+      pasteEvents = await dbService.getPasteEvents(message.docId);
+    } catch (error) {
+      /* eslint-disable-next-line no-console */
+      console.error('[REVO message-router] get-stats-data failed', error);
+      // Graceful degradation: no crash; authorStats is empty array.
+      sendResponse({ sessions: [], authorMap: {}, timeline: null, authorStats: [], error: error.message });
       return;
     }
-    
-    const sessions = await dbService.getSessions(message.docId);
-    const timeline = await dbService.getTimeline(message.docId);
-    
+
+    // Merge in-memory author map (set-author-map) with the persisted stats row.
+    const inMemoryMap = (self.revoAuthorMaps || {})[message.docId];
+    const authorMap = { ...(inMemoryMap || {}), ...((stats && stats.authorMap) || {}) };
+
+    const authorStats = computeAuthorStats(revisions, sessions, pasteEvents, authorMap);
+
     sendResponse({
-      sessions,
-      authorMap: stats.authorMap || {},
-      timeline: timeline && timeline.length > 0 ? { timeline } : null
+      sessions: sessions || [],
+      authorMap,
+      timeline: timeline && timeline.length > 0 ? { timeline } : null,
+      authorStats
     });
   },
   

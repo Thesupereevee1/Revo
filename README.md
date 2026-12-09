@@ -43,7 +43,6 @@ revo/
 ├── playback.html                # Playback page
 ├── stats.html                   # Statistics page
 ├── data-getter.js               # Playback data-fetching script
-├── data-getter-stats.js         # Statistics data-fetching script
 ├── injected.js                  # Main-world injected script
 ├── manifest.json                # Chrome extension manifest
 ├── package.json                 # Dependencies and npm scripts
@@ -194,11 +193,13 @@ The Jest test suites cover:
 - Google Docs integration
 - Playback functionality
 - Statistics functionality
+- Per-author contribution aggregation (`computeAuthorStats` / `authorStats`)
 - Background service worker integration
 - Edge cases
 - CSS asset checks
+- Extension page asset references (HTML script tags resolve to existing files)
 
-**Verified results:** 16 test suites and 166 tests passing.
+**Verified results:** 18 test suites and 195 tests passing.
 
 ### Playwright — Browser Tests
 
@@ -214,7 +215,7 @@ The three browser test files are:
 
 | Test File                             | Description                                                                             |
 | ------------------------------------- | --------------------------------------------------------------------------------------- |
-| `tests/browser-playwright.test.cjs`   | Loads the extension in a real browser context.                                          |
+| `tests/browser-playwright.test.cjs`   | Loads the extension in a real browser context; verifies the built `stats.html` structure, including the Author contributions panel. |
 | `tests/extension-playwright.test.cjs` | Launches Chromium with the extension and verifies the service worker and `injected.js`. |
 | `tests/revo-click-mock.test.cjs`      | Tests an actual click on `#revo` using a mock Google Docs page.                         |
 

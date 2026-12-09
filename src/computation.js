@@ -281,6 +281,90 @@ function precomputeStats(revisions, authorMap) {
   return { timeline, sessions, tabNames };
 }
 
+/**
+ * Per-author contribution aggregation for the stats page.
+ *
+ * Unions authors from revisions, sessions and paste events (paste-only
+ * authors must not be omitted), and for each author returns:
+ *
+ *   { uid, name, revisions, pastes, activeTime, timeShare,
+ *     firstActive, lastActive }
+ *
+ * - `name` = `authorMap[uid] || uid` (raw-uid fallback).
+ * - `activeTime` is overlap-safe: session intervals `[start,end]` are
+ *   merged before summing (the session `duration` field is deliberately
+ *   ignored — it cannot be merged safely when sessions overlap or are
+ *   duplicated by re-ingestion).
+ * - `firstActive`/`lastActive` = min/max over the author's finite revision
+ *   timestamps, valid session bounds, and paste timestamps; `null` if none.
+ * - `timeShare` = activeTime / total active time, or 0 when the total is 0.
+ * - Rows are ordered by `activeTime` desc, then `uid` asc — a stable order
+ *   the stats page uses as the index into its color palette.
+ */
+function computeAuthorStats(revisions, sessions, pastes, authorMap) {
+  revisions = revisions || [];
+  sessions = sessions || [];
+  pastes = pastes || [];
+  authorMap = authorMap || {};
+
+  const finite = (v) => typeof v === 'number' && Number.isFinite(v);
+
+  const uids = [...new Set(
+    [...revisions, ...sessions, ...pastes]
+      .map((row) => row && row.uid)
+      .filter((u) => u !== undefined && u !== null && u !== '')
+  )];
+
+  const rows = uids.map((uid) => {
+    const revisionRows = revisions.filter((r) => r && r.uid === uid);
+    const pasteRows = pastes.filter((p) => p && p.uid === uid);
+    const sessionRows = sessions.filter((s) => s && s.uid === uid);
+
+    // Overlap-safe active time: merge [start,end] intervals.
+    const intervals = sessionRows
+      .filter((s) => finite(s.start_timestamp) && finite(s.end_timestamp) && s.end_timestamp >= s.start_timestamp)
+      .map((s) => [s.start_timestamp, s.end_timestamp])
+      .sort((a, b) => a[0] - b[0]);
+    let activeTime = 0;
+    let cur = null;
+    for (const [start, end] of intervals) {
+      if (cur && start <= cur[1]) {
+        cur[1] = Math.max(cur[1], end);
+      } else {
+        if (cur) {activeTime += cur[1] - cur[0];}
+        cur = [start, end];
+      }
+    }
+    if (cur) {activeTime += cur[1] - cur[0];}
+
+    // Bounds include every finite value, even from rows too broken to merge.
+    const bounds = []
+      .concat(revisionRows.map((r) => r.timestamp))
+      .concat(pasteRows.map((p) => p.timestamp))
+      .concat(sessionRows.map((s) => s.start_timestamp))
+      .concat(sessionRows.map((s) => s.end_timestamp))
+      .filter(finite);
+
+    return {
+      uid,
+      name: authorMap[uid] || uid,
+      revisions: revisionRows.length,
+      pastes: pasteRows.length,
+      activeTime,
+      firstActive: bounds.length > 0 ? Math.min.apply(null, bounds) : null,
+      lastActive: bounds.length > 0 ? Math.max.apply(null, bounds) : null
+    };
+  });
+
+  const totalActiveTime = rows.reduce((sum, r) => sum + r.activeTime, 0);
+  rows.forEach((r) => {
+    r.timeShare = totalActiveTime > 0 ? r.activeTime / totalActiveTime : 0;
+  });
+
+  rows.sort((a, b) => (b.activeTime - a.activeTime) || String(a.uid).localeCompare(String(b.uid)));
+  return rows;
+}
+
 // Export functions (CommonJS)
 module.exports = {
   precomputeStats,
@@ -289,5 +373,6 @@ module.exports = {
   detectPasteEvents,
   computeDocumentStats,
   getRevisionIntervals,
-  getAverageInterval
+  getAverageInterval,
+  computeAuthorStats
 };

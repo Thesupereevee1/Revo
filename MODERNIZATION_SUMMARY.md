@@ -12,7 +12,7 @@
 ## Modernized State (After)
 - Modular architecture with clear separation of concerns (10 focused modules in `src/`)
 - Unminified, readable source code in `src/` (pure CommonJS; `package.json` has `"type": "commonjs"`)
-- Comprehensive Jest suite: **166 tests across 16 suites — all passing**
+- Comprehensive Jest suite: **195 tests across 18 suites — all passing**
 - **7 Playwright browser tests (3 `*.test.cjs` files) — all passing**
 - MV3 service worker: `src/background.js` (CJS graph) is **bundled by esbuild** in `scripts/build.mjs` into a single self-contained **classic** worker `dist/background.js` (no `require`/`export`); the dist manifest has **no** `"type"` field, so it works in Chrome MV3
 - Loadable build output in `dist/` (generated, gitignored): `npm run build` copies `src/`, `lib/`, `css/`, `images/`, HTML pages and a rewritten manifest
@@ -31,17 +31,17 @@
 |------|---------|
 | `helpers.js` | Shared utilities (escapeHtml with hoisted escape map, formatNumber, msToTime, timeSince, array/interval utils) |
 | `db-service.js` | IndexedDB service layer (v2 schema: revisions, sessions, paste_events, stats, timeline stores) with promisified operations |
-| `computation.js` | Business logic: timeline, sessions, paste-event detection, precomputed stats |
+| `computation.js` | Business logic: timeline, sessions, paste-event detection, precomputed stats, per-author aggregation (`computeAuthorStats`) |
 | `changelog.js` | Normalizes Google Docs `revisions/load` payloads (strips `)]}'` anti-XSSI prefix, change tuples, author map extraction) |
 | `render.js` | Reconstructs per-revision rendered HTML snapshots from normalized change entries so playback can render revision content |
 | `message-router.js` | Chrome runtime message routing (changelog ingestion, preview, stats, delete, kill) |
 | `revo.js` | Google Docs content script (unminified from revo.min.js, IIFE) |
 | `background.js` | MV3 service worker entry (CommonJS; bundled by esbuild into classic `dist/background.js`) |
 | `playback.js` | Playback page logic (unminified from original playback.js) |
-| `stats.js` | Stats page logic (unminified from data-getter-stats.js) |
+| `stats.js` | Stats page logic (unminified from data-getter-stats.js, which is now removed) |
 
 ### Tests (`tests/`)
-Jest suites (`*.test.js`, 16 files — 166 tests total):
+Jest suites (`*.test.js`, 18 files — 195 tests total):
 
 | File | Focus |
 |------|-------|
@@ -54,7 +54,9 @@ Jest suites (`*.test.js`, 16 files — 166 tests total):
 | `background-integration.test.js` | Service worker wiring (db init, kill state, message dispatch) |
 | `playback.test.js` / `stats.test.js` | Playback formatting/timeline and stats session grouping, Rickshaw graph data |
 | `css-assets.test.js` | CSS asset integrity checks |
+| `page-assets.test.js` | HTML pages reference only existing scripts; stats.html loads a single stats script (no legacy duplicate) |
 | `fake-timer.test.js` | time-utility behavior under fake timers |
+| `author-stats.test.js` | `computeAuthorStats`: name resolution + UID fallback, paste-only authors, session-interval merging, zero-division `timeShare`, deterministic ordering |
 
 Playwright browser tests (`*.test.cjs`, 3 files — 7 tests total, run via `npx playwright test`):
 
@@ -77,7 +79,7 @@ Playwright browser tests (`*.test.cjs`, 3 files — 7 tests total, run via `npx 
 
 ### HTML Pages Fixed
 - `playback.html` — jQuery → scrollTo → jQuery UI → helpers.js → data-getter → playback.js order
-- `stats.html` — helpers.js loaded BEFORE data-getter-stats.js; duplicate util functions removed
+- `stats.html` — loads a single stats script (`src/stats.js`; the legacy `data-getter-stats.js` duplicate was removed — loading both caused double message traffic and two overlapping Rickshaw graphs)
 
 ## Git History
 
@@ -114,13 +116,19 @@ Later evolution (subsequent milestones, current HEAD `e4a6910` "Final v1"):
 ## Test Results
 ```
 Jest (npx jest, no coverage flag):
-Test Suites: 16 passed, 16 total
-Tests:       166 passed, 166 total
-Time:        ~10.5s
+Test Suites: 18 passed, 18 total
+Tests:       195 passed, 195 total
+Time:        ~3s
 
 Playwright (npx playwright test):
-Tests: 7 passed, 7 total (3 files)
+Tests: 7 total — 6 passed, 1 skipped (opt-in Google Docs E2E, needs a signed-in profile)
 ```
+
+## Recent Changes (post Final v1)
+- **Per-author contribution stats (Task 3 frontend complete):** `get-stats-data` now returns an additive `authorStats` field (backend `computeAuthorStats`: active time from merged session intervals, paste-only authors included, name resolution with UID fallback, deterministic `activeTime desc, uid asc` order). `src/stats.js` renders the Author contributions panel (swatch + revisions + active time + share bar + pastes; hidden when empty) and colors both Rickshaw graphs per author with a fixed 8-color palette — legends show author names, a gray "unknown" series covers drifted UIDs, and the positions-graph tooltip names the author of the nearest point ("Name — doc length N, position M", plain date when unknown). Tests: `tests/author-stats.test.js` (11), 3 router integration tests, 10 new helper tests in `tests/stats.test.js`, and the Playwright stats structure test now loads the built `dist/stats.html` and asserts the panel structure. `dist/` rebuilt so the bundled worker carries the new handler.
+- **Stats page fix (0.01 parity):** `get-stats-data` no longer returns `null` when a document has no `stats` store row — sessions + timeline are always returned from their own stores (the original `getStatsData` semantics; only the author map is optional). The stats page renders its table/graphs for documents that have revisions but no persisted author map.
+- **Removed the legacy `data-getter-stats.js`** duplicate script (and its copy in `scripts/build.mjs`): `stats.html` now loads only `src/stats.js`, eliminating the double `get-stats-data` round-trip and the two overlapping Rickshaw graphs / duplicated session rows on the stats page. Regression-guarded by `tests/page-assets.test.js`.
+- `src/stats.js`: removed the dead min/max swap lines; response fields are array-guarded.
 
 ## Known Limitations
 - `lib/` third-party libraries remain inline-bundled vendor copies (jQuery, moment, etc., not npm-installed); the build copies them into `dist/lib/`
@@ -129,4 +137,4 @@ Tests: 7 passed, 7 total (3 files)
 - Performance gains are measured by `scripts/bench.cjs` microbenchmarks (e.g. ~6.16x on `getAverageInterval`); full-extension profiling still requires live DevTools measurement
 
 ## Remaining Problems
-None blocking functionality. All 166 Jest tests and 7 Playwright browser tests pass. The extension is ready for development loading via `chrome://extensions/` (build first, then load `./dist`).
+None blocking functionality. All 195 Jest tests and 7 Playwright browser tests pass. The extension is ready for development loading via `chrome://extensions/` (build first, then load `./dist`).

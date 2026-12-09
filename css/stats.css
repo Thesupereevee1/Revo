@@ -1,23 +1,26 @@
-#writing_sessions {
-  font-size: 13px;
-}
+#writing_sessions { font-size: 13px; }
+#writing_sessions th { text-align: left; }
+#writing_sessions td { padding-right: 10px; }
 
-#writing_sessions th {
-  text-align: left;
-}
+.column { display: inline-block; }
+#timeline_legend, #position_legend { background: white; }
+#timeline_legend .line, #position_legend .line { color: #333; }
 
-#writing_sessions td {
-  padding-right: 10px;
-}
+.timeline_container .detail .item.active { display: none; }
 
-.column { display: inline-block }
-#timeline_legend, #position_legend { background: white }
-#timeline_legend .line, #position_legend .line { color: #333 }
+#graphs { display: none; }
 
-.timeline_container .detail .item.active {
-  display: none;
-}
-
-#graphs {
-  display: none;
-}
+/* Author contribution panel styles */
+#author_contributions_section { padding-top: 12px; display: none; }
+#author_contributions { width: 100%; border-collapse: collapse; font-size: 13px; }
+#author_contributions th,
+#author_contributions td {
+  padding: 6px 8px; border: 1px solid #ddd; text-align: left; }
+#author_contributions th { background: #f5f5f5; }
+#author_contributions .author-swatch {
+  display: inline-block; width: 10px; height: 10px; margin-right: 6px;
+  vertical-align: middle; border-radius: 2px; }
+#author_contributions .share-bar {
+  width: 80px; height: 6px; background: #eee; display: inline-block; vertical-align: middle; }
+#author_contributions .share-bar > div {
+  height: 100%; background: #4a90e2; width: 0%; transition: width 0.15s; }

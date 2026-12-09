@@ -96,28 +96,100 @@ describe('Message Router — Error Handling & Edge Cases', () => {
   });
 
   describe('get-stats-data handler', () => {
-    it('should return null when no stats exist', async () => {
+    it('no `stats` row -> still returns sessions + timeline (0.01 parity)', async () => {
+      // 0.01's getStatsData read sessions/timeline from their own stores and
+      // only the author map was optional; a missing `stats` row must NOT hide
+      // the graphs/statistics on the stats page.
       dbService.getStats.mockResolvedValue(null);
+      dbService.getSessions.mockResolvedValue([{ id: 1, docId: 'missing-doc', duration: 5000 }]);
+      dbService.getTimeline.mockResolvedValue([{ id: 1, docId: 'missing-doc', timestamp: 1000 }]);
+      // Clear the getRevisions rejection leaked from the changelog test above
+      // (clearAllMocks keeps implementations).
+      dbService.getRevisions.mockResolvedValue([]);
+      dbService.getPasteEvents.mockResolvedValue([]);
       const message = { msg: 'get-stats-data', docId: 'missing-doc' };
-
-      await handleMessage(message, {}, sendResponseMock);
-
-      expect(sendResponseMock).toHaveBeenCalledWith(null);
-    });
-
-    it('should combine stats, sessions, and timeline', async () => {
-      dbService.getStats.mockResolvedValue({ docId: 'd1', authorMap: { u1: 'Alice' } });
-      dbService.getSessions.mockResolvedValue([{ id: 1, docId: 'd1', duration: 5000 }]);
-      dbService.getTimeline.mockResolvedValue([{ id: 1, docId: 'd1', timestamp: 1000 }]);
-
-      const message = { msg: 'get-stats-data', docId: 'd1' };
 
       await handleMessage(message, {}, sendResponseMock);
 
       expect(sendResponseMock).toHaveBeenCalledWith(expect.objectContaining({
         sessions: expect.arrayContaining([expect.objectContaining({ duration: 5000 })]),
-        authorMap: { u1: 'Alice' },
         timeline: { timeline: expect.arrayContaining([expect.objectContaining({ id: 1 })]) }
+      }));
+    });
+
+    it('returns a graceful empty shape when the stores fail', async () => {
+      dbService.getSessions.mockRejectedValue(new Error('DB down'));
+      const message = { msg: 'get-stats-data', docId: 'd1' };
+
+      await handleMessage(message, {}, sendResponseMock);
+
+      expect(sendResponseMock).toHaveBeenCalledWith(expect.objectContaining({
+        sessions: [],
+        timeline: null
+      }));
+    });
+
+    it('includes a computed `authorStats` field (additive, backward-compatible)', async () => {
+      // Review Focus: paste-only authors must not be omitted; colors are stable
+      // because the backend order is activeTime desc, uid asc.
+      dbService.getRevisions.mockResolvedValue([
+        { uid: 'u1', timestamp: 100 }, { uid: 'u1', timestamp: 200 }, { uid: 'u2', timestamp: 150 }
+      ]);
+      dbService.getPasteEvents.mockResolvedValue([{ uid: 'u3', timestamp: 300 }]);
+      dbService.getSessions.mockResolvedValue([{ uid: 'u1', start_timestamp: 0, end_timestamp: 2000, duration: 2000 }]);
+      dbService.getStats.mockResolvedValue(null);
+      dbService.getTimeline.mockResolvedValue(null);
+      const message = { msg: 'get-stats-data', docId: 'astats-doc' };
+
+      await handleMessage(message, {}, sendResponseMock);
+
+      expect(dbService.getRevisions).toHaveBeenCalledWith('astats-doc', 0, Infinity);
+      const call = sendResponseMock.mock.calls[0][0];
+      // Backward-compatible fields intact
+      expect(call.sessions).toEqual([{ uid: 'u1', start_timestamp: 0, end_timestamp: 2000, duration: 2000 }]);
+      expect(call.authorMap).toEqual({});
+      expect(call.timeline).toBeNull();
+      // New field: 3 authors, paste-only u3 included, activeTime desc then uid asc
+      expect(call.authorStats.map((a) => a.uid)).toEqual(['u1', 'u2', 'u3']);
+      expect(call.authorStats[0]).toEqual(expect.objectContaining({
+        uid: 'u1', name: 'u1', revisions: 2, activeTime: 2000, timeShare: 1
+      }));
+      expect(call.authorStats[2]).toEqual(expect.objectContaining({
+        uid: 'u3', name: 'u3', revisions: 0, pastes: 1, activeTime: 0, timeShare: 0
+      }));
+    });
+
+    it('failure path includes `authorStats: []` (graceful shape)', async () => {
+      dbService.getRevisions.mockRejectedValue(new Error('DB down'));
+      dbService.getSessions.mockResolvedValue([]);
+      dbService.getTimeline.mockResolvedValue([]);
+      dbService.getStats.mockResolvedValue(null);
+      const message = { msg: 'get-stats-data', docId: 'astats-doc' };
+
+      await handleMessage(message, {}, sendResponseMock);
+
+      expect(sendResponseMock).toHaveBeenCalledWith(expect.objectContaining({
+        sessions: [],
+        authorMap: {},
+        timeline: null,
+        authorStats: [],
+        error: 'DB down'
+      }));
+    });
+
+    it('unmocked (undefined) db results degrade to `authorStats: []` without throwing', async () => {
+      dbService.getRevisions.mockResolvedValue(undefined);
+      dbService.getPasteEvents.mockResolvedValue(undefined);
+      dbService.getSessions.mockResolvedValue(undefined);
+      dbService.getTimeline.mockResolvedValue(undefined);
+      dbService.getStats.mockResolvedValue(undefined);
+      const message = { msg: 'get-stats-data', docId: 'astats-doc' };
+
+      await handleMessage(message, {}, sendResponseMock);
+
+      expect(sendResponseMock).toHaveBeenCalledWith(expect.objectContaining({
+        sessions: [],
+        authorStats: []
       }));
     });
   });
